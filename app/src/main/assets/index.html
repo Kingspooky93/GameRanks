@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My year in games</title>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#3346c9">
+<meta name="claude:search" content="A game ranking list for one year. Add the games you played, answer which you liked more, and get an ordered top list you can adjust and copy. A board game or video game of the year tracker.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef1f6;--card:#fff;--ink:#1c2340;--mute:#5b6480;--acc:#3346c9;--on:#fff;--gold:#f2b42c;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#141829;--card:#1f2540;--ink:#eef0fa;--mute:#a7aecb;--acc:#97a5ff;--on:#141829}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#141829;--card:#1f2540;--ink:#eef0fa;--mute:#a7aecb;--acc:#97a5ff;--on:#141829}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.4 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:34rem;margin:auto;padding:1.25rem}
+h1{font-size:2.2rem;font-weight:800;line-height:1.05;margin:0 0 1rem}
+button,input,select{font:inherit;color:inherit;border-radius:8px;border:1px solid var(--mute);background:var(--card);padding:.5rem .75rem}
+button{cursor:pointer}button:disabled{opacity:.4;cursor:default}
+.go{background:var(--acc);color:var(--on);border-color:var(--acc)}
+form{display:flex;gap:.5rem}form input{flex:1;min-width:0}
+#duel{background:var(--card);border:2px solid var(--acc);border-radius:12px;padding:1rem;margin-top:1rem}
+#duel div{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin:.75rem 0}
+ol{list-style:none;padding:0}
+li{display:flex;align-items:center;gap:.5rem;background:var(--card);border-radius:10px;padding:.5rem;margin-bottom:.4rem}
+li b{font-size:1.5rem;font-weight:800;min-width:2.2rem;text-align:center}
+li span{flex:1;overflow-wrap:anywhere}
+li:nth-child(-n+10){border-left:6px solid var(--gold);padding-block:.9rem}
+li button{padding:.3rem .6rem}
+p{color:var(--mute)}
+</style></head><body><main>
+<h1>My year in games</h1>
+<p><label>Year <select id="year"><option>2026</option><option>2027</option></select></label></p>
+<form id="add"><input id="name" placeholder="Game you played" aria-label="Game name" maxlength="80"><button class="go" id="addBtn">Add game</button></form>
+<section id="duel" hidden><strong>Which did you like more?</strong><div><button id="a" class="go"></button><button id="b" class="go"></button></div><button id="cancel">Cancel</button></section>
+<ol id="list"></ol>
+<p id="status" role="status">Loading your list…</p>
+<button id="save">Save list</button> <button id="export" hidden>Export as text</button> <button id="copy">Copy my ranking</button> <button id="import">Import list</button><input type="file" id="file" accept=".txt" hidden>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let data={},ready=false,duel=null,ref=null,dl=null,chain=Promise.resolve(),pending=0;
+const year=()=>$("year").value, games=()=>data[year()]||[];
+const say=t=>$("status").textContent=t;
+function save(list){
+  data={...data,[year()]:list};render();
+  const copy=data;
+  if(ref){pending++;chain=chain.then(()=>ref.set(copy)).then(()=>say("Saved."),()=>say("That change didn’t save. Check your connection and make another change to retry.")).finally(()=>pending--);}
+  else{try{localStorage.setItem("games",JSON.stringify(copy));say("Saved on this device only.")}catch(e){say("This browser can’t save, so copy your ranking before you leave.")}}
+}
+function btn(text,label,fn,off){const x=document.createElement("button");x.textContent=text;x.ariaLabel=label;x.disabled=off||!!duel;x.onclick=fn;return x}
+function move(i,d){const l=[...games()];[l[i],l[i+d]]=[l[i+d],l[i]];save(l)}
+function render(){
+  const l=games();
+  $("list").replaceChildren(...l.map((g,i)=>{
+    const li=document.createElement("li"),n=document.createElement("b"),s=document.createElement("span");
+    n.textContent=i+1;s.textContent=g;
+    li.append(n,s,btn("↑","Move "+g+" up",()=>move(i,-1),!i),btn("↓","Move "+g+" down",()=>move(i,1),i==l.length-1),btn("✕","Remove "+g,()=>save(l.filter((_,k)=>k!=i))));
+    return li}));
+  $("duel").hidden=!duel;
+  $("addBtn").disabled=$("name").disabled=!ready||!!duel;
+  $("year").disabled=!!duel;
+  $("copy").hidden=!l.length;$("export").hidden=!l.length||false;$("save").hidden=!l.length;$("save").disabled=!ready||!!duel;
+  if(duel){duel.mid=(duel.lo+duel.hi)>>1;$("a").textContent=duel.name;$("b").textContent=l[duel.mid]}
+}
+function step(){
+  if(duel.lo<duel.hi)return render();
+  const l=[...games()];l.splice(duel.lo,0,duel.name);duel=null;save(l);
+}
+$("add").onsubmit=e=>{e.preventDefault();const name=$("name").value.trim();if(!name||!ready)return;
+  if(games().some(g=>g.toLowerCase()==name.toLowerCase()))return say("That game is already on your list.");
+  $("name").value="";duel={name,lo:0,hi:games().length};step()};
+$("a").onclick=()=>{duel.hi=duel.mid;step()};
+$("b").onclick=()=>{duel.lo=duel.mid+1;step()};
+$("cancel").onclick=()=>{duel=null;render()};
+$("year").onchange=render;
+const text=()=>"My "+year()+" game ranking\n"+games().map((g,i)=>(i+1)+". "+g).join("\n");
+$("save").onclick=()=>{say("Saving…");save(games())};
+$("export").onclick=()=>{const x=document.createElement("a");x.href=URL.createObjectURL(new Blob([text()],{type:"text/plain"}));x.download="game-ranking-"+year()+".txt";x.click();say("Exported.")};
+$("copy").onclick=()=>{const t=text();
+  navigator.clipboard.writeText(t).then(()=>say("Copied."),()=>say("Couldn’t copy here. Select the list and copy it by hand."))};
+function start(d){data=d||{};ready=true;say(games().length?"":"Add your first game to start the ranking.");render()}
+let stored;try{stored=JSON.parse(localStorage.getItem("games"))}catch(e){}
+start(stored);
+$("import").onclick=()=>$("file").click();
+$("file").onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  const t=await f.text();e.target.value="";
+  const y=(t.match(/My (\d{4}) game ranking/)||[])[1];
+  const l=t.split(/\r?\n/).map(x=>x.match(/^\d+\. (.+)/)).filter(Boolean).map(m=>m[1]);
+  if(!l.length||![...$("year").options].some(o=>o.value==y))return say("That file isn’t a ranking exported from this app.");
+  $("year").value=y;duel=null;
+  if(games().length&&!confirm("Replace your "+y+" list with the imported one?"))return render();
+  save(l);
+};
+
+if(window.Android){
+  $("export").textContent="Share or export";
+  $("export").onclick=()=>Android.share(text());
+  $("copy").onclick=()=>{Android.copy(text());say("Copied.")};
+}
+</script></body></html>
