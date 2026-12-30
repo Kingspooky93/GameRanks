@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>My year in games</title>
+<title>Game rankings</title>
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#3346c9">
 <meta name="claude:search" content="A game ranking list for one year. Add the games you played, answer which you liked more, and get an ordered top list you can adjust and copy. A board game or video game of the year tracker.">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&display=swap" rel="stylesheet">
@@ -21,79 +21,156 @@ form{display:flex;gap:.5rem}form input{flex:1;min-width:0}
 ol{list-style:none;padding:0}
 li{display:flex;align-items:center;gap:.5rem;background:var(--card);border-radius:10px;padding:.5rem;margin-bottom:.4rem}
 li b{font-size:1.5rem;font-weight:800;min-width:2.2rem;text-align:center}
-li span{flex:1;overflow-wrap:anywhere}
+li span:not(.star){flex:1;overflow-wrap:anywhere}
 li:nth-child(-n+10){border-left:6px solid var(--gold);padding-block:.9rem}
 li button{padding:.3rem .6rem}
 p{color:var(--mute)}
+header{display:flex;gap:.5rem;margin-bottom:1rem}#title{flex:1;min-width:0;font-size:1.4rem;font-weight:800}
+nav{position:fixed;inset:0 auto 0 0;width:min(18rem,85vw);background:var(--card);box-shadow:0 0 0 100vmax #0008;padding:1rem;display:flex;flex-direction:column;gap:.5rem;overflow-y:auto;z-index:2}
+nav{box-sizing:border-box;padding-top:5rem;box-shadow:none;transform:translateX(-100%);visibility:hidden;transition:transform .28s ease,box-shadow .28s,visibility .28s}
+nav.open{transform:none;visibility:visible;box-shadow:0 0 0 100vmax #0008}
+#menu{position:absolute;top:.75rem;left:.5rem;z-index:3;width:3rem;height:3rem;padding:0;border:0;background:none;font-size:1.6rem;transition:transform .28s ease}
+#menu[aria-expanded=true]{position:fixed;transform:translateX(calc(min(18rem,85vw) - 4rem))}
+main{padding-top:4.25rem}
+.star{display:inline-grid;place-items:center;flex:none;width:1.9rem;height:1.9rem;border-radius:50%;background:var(--gold);color:#fff;font-size:1.25rem}
+#addBtn{width:3rem;padding:0;font-size:1.5rem}
+@media(prefers-reduced-motion:reduce){nav,#menu{transition:none}}#lists{display:flex;flex-direction:column;gap:.5rem}
+li{position:relative}li .star{position:absolute;left:-3rem;top:50%;transform:translateY(-50%)}
+main{padding-left:2.75rem}
+#name{flex:1;min-width:0;resize:none;field-sizing:content;max-height:12rem;font:inherit;color:inherit;background:var(--card);border:1px solid var(--mute);border-radius:8px;padding:.5rem .75rem}
+#addBtn{align-self:flex-start;min-height:2.6rem}
+#tools{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1rem}
+#ask{position:fixed;inset:0;z-index:5;background:#0008;display:grid;place-items:center;padding:1rem}#ask[hidden]{display:none}
+#ask>div{background:var(--card);border-radius:12px;padding:1.25rem;max-width:20rem}
+li{flex-wrap:wrap}li .star{top:1.1rem;transform:none}
+.talk svg{display:block;width:1.1rem;height:1.3rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.talk.has svg{fill:var(--gold);stroke:var(--gold)}
+.note{flex-basis:100%;display:flex;flex-wrap:wrap;gap:.4rem}.note p,.note textarea{flex-basis:100%;margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+.note textarea{color:inherit;background:var(--bg);border:1px solid var(--mute);border-radius:8px;padding:.5rem}
+li>button{border:0;background:none;min-width:2rem;min-height:2.2rem}
+li>button[aria-label^="Move "]{font-size:1.6rem;line-height:1}
+li small{display:block;width:max-content;margin-top:.15rem;padding:0 .5rem;border-radius:1rem;background:var(--acc);color:var(--on);font-size:.75rem}
+.tag{display:block;margin-top:.2rem;padding:0 .5rem;border-radius:1rem;border:1px dashed var(--mute);background:none;color:var(--mute);font-size:.75rem}.tag.on{border:1px solid var(--acc);background:var(--acc);color:var(--on)}
+.pane{display:flex;flex-direction:column;gap:.5rem}.pane[hidden]{display:none}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+li{gap:.15rem}li b{min-width:1.6rem}li>button{min-width:1.7rem;padding:0}
+.heart svg{display:block;margin:auto;width:1.2rem;height:1.2rem;fill:none;stroke:currentColor;stroke-width:2}.heart.has svg{fill:#e0344f;stroke:#e0344f}
+#favPane{position:fixed;inset:0;z-index:4;background:var(--bg);overflow-y:auto}#favPane[hidden]{display:none}
+#favPane>div{max-width:34rem;margin:auto;padding:1.25rem}#favs{list-style:none;padding:0}#favs li{justify-content:space-between;flex-wrap:nowrap;padding:.6rem .9rem;border:0}#favs li span{flex:1}
 </style></head><body><main>
-<h1>My year in games</h1>
-<p><label>Year <select id="year"><option>2026</option><option>2027</option></select></label></p>
-<form id="add"><input id="name" placeholder="Game you played" aria-label="Game name" maxlength="80"><button class="go" id="addBtn">Add game</button></form>
-<section id="duel" hidden><strong>Which did you like more?</strong><div><button id="a" class="go"></button><button id="b" class="go"></button></div><button id="cancel">Cancel</button></section>
+<div id="tools"><button id="save">Save</button> <button id="export" hidden>Share</button> <button id="copy">Copy Ranking</button> <button id="import">Import</button> <button id="clear">Clear All</button> <button id="delTop">Delete List</button><input type="file" id="file" accept=".txt" hidden></div>
+<header><button id="menu" aria-label="Show my lists">☰</button><input id="title" aria-label="List name (tap to rename)" maxlength="60"></header>
+<nav id="drawer"><button id="tabFavs">♥ Favorites</button><button id="new" class="go">New list</button><div id="lists"></div><button id="del">Delete this list</button></nav>
+<form id="add"><textarea id="name" rows="1" placeholder="Item Name" aria-label="Item names, separated by commas or one per line"></textarea><button class="go" id="addBtn" aria-label="Add item">+</button></form>
+<label style="display:flex;gap:.5rem;align-items:center;margin-top:.5rem"><input type="checkbox" id="isNew">New to me?</label>
+<section id="duel" hidden><strong>Which did you like more?</strong><div><button id="a" class="go"></button><button id="b" class="go"></button></div><button id="bottom">Add the rest at the bottom</button> <button id="cancel">Stop adding</button></section>
 <ol id="list"></ol>
 <p id="status" role="status">Loading your list…</p>
-<button id="save">Save list</button> <button id="export" hidden>Export as text</button> <button id="copy">Copy my ranking</button> <button id="import">Import list</button><input type="file" id="file" accept=".txt" hidden>
+
 </main>
+<section id="favPane" hidden><div><button id="back">← Back</button><h2>Favorites</h2><button id="rank" class="go">Rank favorites</button><ul id="favs"></ul></div></section>
+<div id="ask" hidden><div role="alertdialog" aria-labelledby="askText"><p id="askText"></p><button id="no">Cancel</button> <button id="yes" class="go">Yes, do it</button></div></div>
 <script>
 const $=id=>document.getElementById(id);
-let data={},ready=false,duel=null,ref=null,dl=null,chain=Promise.resolve(),pending=0;
-const year=()=>$("year").value, games=()=>data[year()]||[];
+let data,duel=null,queue=[];
+const shown=new Set(),editing=new Set(),drafts={};
+const fresh=()=>cur().fresh??={}, notes=()=>cur().notes??={}, key=g=>cur().id+"|"+g;
+const favs=()=>data.favs??={}, isFav=g=>g.toLowerCase() in favs();
+function toggleFav(g){const k=g.toLowerCase();if(isFav(g))delete favs()[k];else favs()[k]=g;store();render()}
+function heart(g){const on=isFav(g),b=btn("",(on?"Remove from favorites: ":"Add to favorites: ")+g,()=>toggleFav(g));
+  b.className="heart"+(on?" has":"");b.ariaPressed=on;b.innerHTML='<svg viewBox="0 0 24 24"><path d="M12 21C5 15 3 12 3 8.5a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1C21 12 19 15 12 21z"/></svg>';return b}
+function renderFavs(){const all=Object.values(favs());
+  $("rank").disabled=!all.length||!!duel;
+  $("favs").replaceChildren(...(all.length?all.sort((a,b)=>a.localeCompare(b)).map(g=>{const li=document.createElement("li"),n=document.createElement("span");n.textContent=g;li.append(n,heart(g));return li}):[Object.assign(document.createElement("p"),{textContent:"Tap the heart on an entry to add it here."})]))}
+function talk(g){const b=btn("",(notes()[g]?"Show comment on ":"Add comment to ")+g,()=>{shown.has(key(g))?shown.delete(key(g)):shown.add(key(g));editing.delete(key(g));render()});
+  b.className="talk"+(notes()[g]?" has":"");b.innerHTML='<svg viewBox="0 0 24 24"><path d="M3 4h18v13H10l-5 4v-4H3z"/></svg>';return b}
+function panel(g){const k=key(g),d=document.createElement("div");d.className="note";
+  if(notes()[g]&&!editing.has(k)){const t=document.createElement("p");t.textContent=notes()[g];
+    d.append(t,btn("Edit","Edit comment",()=>{editing.add(k);drafts[k]=notes()[g];render()}),
+      btn("Delete","Delete comment",()=>ask("Delete this comment?",()=>{delete notes()[g];delete drafts[k];store();render()})))}
+  else{const t=document.createElement("textarea");t.rows=3;t.value=drafts[k]??"";t.ariaLabel="Comment on "+g;t.oninput=()=>drafts[k]=t.value;
+    d.append(t,btn("Save Comment","Save comment",()=>{const v=t.value.trim();if(v)notes()[g]=v;else delete notes()[g];delete drafts[k];editing.delete(k);store();render()}))}
+  return d}
+const cur=()=>data.lists.find(l=>l.id==data.current), games=()=>cur().games;
+const openMenu=o=>{$("drawer").classList.toggle("open",o);$("menu").setAttribute("aria-expanded",o)};
+function ask(msg,yes){$("askText").textContent=msg;$("ask").hidden=false;
+  $("no").onclick=()=>$("ask").hidden=true;$("yes").onclick=()=>{$("ask").hidden=true;yes()}}
 const say=t=>$("status").textContent=t;
-function save(list){
-  data={...data,[year()]:list};render();
-  const copy=data;
-  if(ref){pending++;chain=chain.then(()=>ref.set(copy)).then(()=>say("Saved."),()=>say("That change didn’t save. Check your connection and make another change to retry.")).finally(()=>pending--);}
-  else{try{localStorage.setItem("games",JSON.stringify(copy));say("Saved on this device only.")}catch(e){say("This browser can’t save, so copy your ranking before you leave.")}}
-}
+const make=(name,games=[])=>({id:Date.now()+""+Math.random(),name,games});
+function store(){try{localStorage.setItem("lists",JSON.stringify(data));say("Saved.")}catch(e){say("Couldn’t save. Export your list before closing.")}}
+function save(list){cur().games=list;store();render()}
+function add(l){data.lists.push(l);data.current=l.id;duel=null;openMenu(false);store();render()}
 function btn(text,label,fn,off){const x=document.createElement("button");x.textContent=text;x.ariaLabel=label;x.disabled=off||!!duel;x.onclick=fn;return x}
 function move(i,d){const l=[...games()];[l[i],l[i+d]]=[l[i+d],l[i]];save(l)}
 function render(){
   const l=games();
+  $("title").value=cur().name;renderFavs();
+  $("lists").replaceChildren(...data.lists.map(x=>{const b=document.createElement("button");b.textContent=x.name+" ("+x.games.length+")";
+    if(x.id==data.current)b.className="go";
+    b.onclick=()=>{data.current=x.id;duel=null;openMenu(false);store();say("");render()};return b}));
   $("list").replaceChildren(...l.map((g,i)=>{
     const li=document.createElement("li"),n=document.createElement("b"),s=document.createElement("span");
-    n.textContent=i+1;s.textContent=g;
-    li.append(n,s,btn("↑","Move "+g+" up",()=>move(i,-1),!i),btn("↓","Move "+g+" down",()=>move(i,1),i==l.length-1),btn("✕","Remove "+g,()=>save(l.filter((_,k)=>k!=i))));
+    n.textContent=i+1;s.textContent=g;{const on=!!fresh()[g],t=btn(on?"First Play":"+ First Play",(on?"Remove First Play tag from ":"Tag as First Play: ")+g,()=>{if(on)delete fresh()[g];else fresh()[g]=true;store();render()});t.className="tag"+(on?" on":"");t.ariaPressed=on;s.append(t)}
+    li.append(n,...(i?[]:[Object.assign(document.createElement("span"),{className:"star r"+(i+1),textContent:"★\uFE0E",title:"Ranked #"+(i+1)})]),s,heart(g),talk(g),btn("↑","Move "+g+" up",()=>move(i,-1),!i),btn("↓","Move "+g+" down",()=>move(i,1),i==l.length-1),btn("✕","Remove "+g,()=>{delete notes()[g];delete fresh()[g];shown.delete(key(g));delete drafts[key(g)];save(l.filter((_,k)=>k!=i))}));
+    if(shown.has(key(g)))li.append(panel(g));
     return li}));
   $("duel").hidden=!duel;
-  $("addBtn").disabled=$("name").disabled=!ready||!!duel;
-  $("year").disabled=!!duel;
-  $("copy").hidden=!l.length;$("export").hidden=!l.length||false;$("save").hidden=!l.length;$("save").disabled=!ready||!!duel;
+  $("clear").hidden=$("copy").hidden=$("export").hidden=!l.length;
   if(duel){duel.mid=(duel.lo+duel.hi)>>1;$("a").textContent=duel.name;$("b").textContent=l[duel.mid]}
 }
 function step(){
   if(duel.lo<duel.hi)return render();
-  const l=[...games()];l.splice(duel.lo,0,duel.name);duel=null;save(l);
+  const l=[...games()];l.splice(duel.lo,0,duel.name);duel=null;save(l);next();
 }
-$("add").onsubmit=e=>{e.preventDefault();const name=$("name").value.trim();if(!name||!ready)return;
-  if(games().some(g=>g.toLowerCase()==name.toLowerCase()))return say("That game is already on your list.");
-  $("name").value="";duel={name,lo:0,hi:games().length};step()};
+function next(){if(!queue.length)return;duel={name:queue.shift(),lo:0,hi:games().length};step()}
+$("add").onsubmit=e=>{e.preventDefault();if(duel)return;
+  const raw=$("name").value.trim(),seen=new Set(games().map(g=>g.toLowerCase()));
+  queue=raw.split(raw.includes("\n")?"\n":",").map(x=>x.replace(/^\s*(\d+[.)]\s+|[-*•]\s+)/,"").replace(/,\s*$/,"").trim())
+    .filter(x=>x&&!seen.has(x.toLowerCase())&&seen.add(x.toLowerCase()));
+  if(!queue.length){if(raw)say("Those are already on your list.");return}
+  for(const n of queue){if($("isNew").checked)fresh()[n]=true;else delete fresh()[n]}
+  $("isNew").checked=false;$("name").value="";next()};
+$("bottom").onclick=()=>{const l=[...games(),duel.name,...queue];duel=null;queue=[];save(l)};
 $("a").onclick=()=>{duel.hi=duel.mid;step()};
 $("b").onclick=()=>{duel.lo=duel.mid+1;step()};
 $("cancel").onclick=()=>{duel=null;render()};
-$("year").onchange=render;
-const text=()=>"My "+year()+" game ranking\n"+games().map((g,i)=>(i+1)+". "+g).join("\n");
-$("save").onclick=()=>{say("Saving…");save(games())};
-$("export").onclick=()=>{const x=document.createElement("a");x.href=URL.createObjectURL(new Blob([text()],{type:"text/plain"}));x.download="game-ranking-"+year()+".txt";x.click();say("Exported.")};
-$("copy").onclick=()=>{const t=text();
-  navigator.clipboard.writeText(t).then(()=>say("Copied."),()=>say("Couldn’t copy here. Select the list and copy it by hand."))};
-function start(d){data=d||{};ready=true;say(games().length?"":"Add your first game to start the ranking.");render()}
-let stored;try{stored=JSON.parse(localStorage.getItem("games"))}catch(e){}
-start(stored);
+const text=()=>cur().name+"\n"+games().map((g,i)=>(i+1)+". "+g+(fresh()[g]?"\n   New to me":"")+(notes()[g]?"\n   Comment: "+notes()[g].replace(/\s*\n\s*/g," "):"")).join("\n");
+$("menu").onclick=()=>{scrollTo(0,0);openMenu(!$("drawer").classList.contains("open"))};
+document.addEventListener("click",e=>{if(e.target.isConnected&&!e.target.closest("#drawer,#menu,#ask"))openMenu(false)});
+$("new").onclick=()=>add(make("List "+(data.lists.length+1)));
+$("del").onclick=()=>ask("Delete “"+cur().name+"” and its entries?",()=>{
+  data.lists=data.lists.filter(x=>x.id!=data.current);
+  if(!data.lists.length)data.lists=[make("My games")];
+  data.current=data.lists[0].id;duel=null;openMenu(false);store();render()});
+$("delTop").onclick=()=>$("del").onclick();
+$("title").onchange=()=>{cur().name=$("title").value.trim()||cur().name;store();render()};
+$("save").onclick=store;
+$("tabFavs").onclick=()=>{openMenu(false);$("favPane").hidden=false};
+$("back").onclick=()=>$("favPane").hidden=true;
+$("rank").onclick=()=>{let l=data.lists.find(x=>x.id=="fav");
+  if(!l){l={id:"fav",name:"Favorites ranking",games:[]};data.lists.push(l)}
+  l.games=l.games.filter(isFav);data.current="fav";duel=null;
+  const have=new Set(l.games.map(g=>g.toLowerCase()));
+  queue=Object.values(favs()).filter(g=>!have.has(g.toLowerCase()));
+  $("favPane").hidden=true;openMenu(false);store();render();next()};
+$("clear").onclick=()=>{ask("Are you sure you want to clear all entries from “"+cur().name+"”? This can’t be undone.",()=>{duel=null;queue=[];cur().notes={};cur().fresh={};shown.clear();save([])})};
+$("export").onclick=()=>{if(window.Android)return Android.share(text());
+  const x=document.createElement("a");x.href=URL.createObjectURL(new Blob([text()],{type:"text/plain"}));x.download="game-ranking.txt";x.click()};
+$("copy").onclick=()=>{if(window.Android){Android.copy(text());return say("Copied.")}
+  navigator.clipboard.writeText(text()).then(()=>say("Copied."),()=>say("Couldn’t copy."))};
 $("import").onclick=()=>$("file").click();
-$("file").onchange=async e=>{
-  const f=e.target.files[0];if(!f)return;
-  const t=await f.text();e.target.value="";
-  const y=(t.match(/My (\d{4}) game ranking/)||[])[1];
-  const l=t.split(/\r?\n/).map(x=>x.match(/^\d+\. (.+)/)).filter(Boolean).map(m=>m[1]);
-  if(!l.length||![...$("year").options].some(o=>o.value==y))return say("That file isn’t a ranking exported from this app.");
-  $("year").value=y;duel=null;
-  if(games().length&&!confirm("Replace your "+y+" list with the imported one?"))return render();
-  save(l);
-};
-
-if(window.Android){
-  $("export").textContent="Share or export";
-  $("export").onclick=()=>Android.share(text());
-  $("copy").onclick=()=>{Android.copy(text());say("Copied.")};
+$("file").onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  const rows=(await f.text()).split(/\r?\n/);e.target.value="";
+  const g=rows.map(x=>x.match(/^\d+\. (.+)/)).filter(Boolean).map(m=>m[1]);
+  if(!g.length)return say("No ranked games found in that file.");
+  const l=make((!/^\d+\. /.test(rows[0])&&rows[0].trim())||"Imported list",g);l.notes={};l.fresh={};let last;
+  for(const x of rows){const a=x.match(/^\d+\. (.+)/),c=x.match(/^\s+Comment: (.+)/);if(a)last=a[1];else if(last&&x.trim()=="New to me")l.fresh[last]=true;else if(c&&last)l.notes[last]=c[1]}
+  add(l)};
+try{data=JSON.parse(localStorage.getItem("lists"))}catch(e){}
+if(!data){
+  let old={};try{old=JSON.parse(localStorage.getItem("games"))||{}}catch(e){}
+  const lists=Object.keys(old).filter(y=>old[y].length).map(y=>make(y+" games",old[y]));
+  if(!lists.length)lists.push(make("My games"));
+  data={lists,current:lists[0].id};
 }
+say("");render();
 </script></body></html>
