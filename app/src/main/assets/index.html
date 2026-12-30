@@ -82,7 +82,7 @@ li{gap:.15rem}li b{min-width:1.6rem}li>button{min-width:1.7rem;padding:0}
 <nav id="drawer"><button id="tabFavs">♥ Favorites</button><button id="new" class="go">New list</button><div id="lists"></div><button id="del">Delete this list</button></nav>
 <form id="add"><textarea id="name" rows="1" placeholder="Item Name" aria-label="Item names, separated by commas or one per line"></textarea><button class="go" id="addBtn" aria-label="Add item">+</button></form>
 <label style="display:flex;gap:.5rem;align-items:center;margin-top:.5rem"><input type="checkbox" id="isNew">New to me?</label>
-<section id="duel" hidden><strong>Which did you like more?</strong><div><button id="a" class="go"></button><button id="b" class="go"></button></div><button id="bottom">Add the rest at the bottom</button> <button id="cancel">Stop adding</button></section>
+<section id="duel" hidden><strong>Which did you like more?</strong><div><button id="a" class="go"></button><button id="b" class="go"></button></div><button id="bottom">Add the rest at the bottom</button> <button id="duelUndo">Undo</button> <button id="cancel">Stop adding</button></section>
 <ol id="list"></ol>
 <p id="status" role="status">Loading your list…</p>
 
@@ -107,7 +107,7 @@ li{gap:.15rem}li b{min-width:1.6rem}li>button{min-width:1.7rem;padding:0}
 <button id="tierDone" class="go" hidden>Start head-to-head ranking</button>
 <div id="duelPhase" hidden><p id="duelInfo"></p><strong>Which did you like more?</strong>
 <div id="duelBtns"><button id="duelA" class="go"></button><button id="duelB" class="go"></button></div>
-<p><button id="duelSkipTier">Skip rest of this tier</button> <button id="duelStop">Stop &amp; save</button></p></div>
+<p><button id="duelUndoTier">Undo</button> <button id="duelSkipTier">Skip rest of this tier</button> <button id="duelStop">Stop &amp; save</button></p></div>
 </div></section>
 
 <section id="boundPane" hidden><div><button id="boundBack">← Back</button><h2>Tier sizes</h2>
@@ -378,7 +378,7 @@ function dpRender(){
   $("duelA").textContent=dp.cur.name;$("duelB").textContent=dp.placed[mid];
   const left=dp.queue.length+1;
   $("duelInfo").textContent=TIER_NAMES[dp.t]+" tier · "+left+" game"+(left==1?"":"s")+" left to place · "+dp.placed.length+" placed";
-  $("tierCounts").textContent=TIER_NAMES.map((t,i)=>t+": "+(i<dp.t?dp.tiers[i].length:i==dp.t?dp.placed.length+left:dp.tiers[i].length)).join(" · ");
+  $("duelUndoTier").disabled=!dp.hist||!dp.hist.length;$("tierCounts").textContent=TIER_NAMES.map((t,i)=>t+": "+(i<dp.t?dp.tiers[i].length:i==dp.t?dp.placed.length+left:dp.tiers[i].length)).join(" · ");
 }
 $("duelA").onclick=()=>{dp.cur.hi=dp.cur.mid;dp.cur.losses=0;dpStep()};
 $("duelB").onclick=()=>{dp.cur.lo=dp.cur.mid+1;if(++dp.cur.losses>=5)dp.cur.lo=dp.placed.length;dpStep()};
@@ -409,6 +409,34 @@ $("boundGo").onclick=()=>{
   const g=[...games()],a=+$("b0").value||0,b=+$("b1").value||0,c=+$("b2").value||0;
   const tiers=[g.slice(0,a),g.slice(a,a+b),g.slice(a+b,a+b+c),g.slice(a+b+c)];
   $("boundPane").hidden=true;dpStart(tiers);if(dp)dpRender();
+};
+
+
+// ---- Duel undo ----
+function dpSnapshot(){
+  if(!dp.hist)dp.hist=[];
+  dp.hist.push(JSON.stringify({t:dp.t,placed:dp.placed,queue:dp.queue,cur:dp.cur,tiers:dp.tiers}));
+  if(dp.hist.length>15)dp.hist.shift();
+}
+$("duelUndoTier").onclick=()=>{
+  if(!dp||!dp.hist||!dp.hist.length)return;
+  const h=JSON.parse(dp.hist.pop());
+  dp.t=h.t;dp.placed=h.placed;dp.queue=h.queue;dp.cur=h.cur;dp.tiers=h.tiers;
+  dpFlatten();dpSave();dpRender();
+};
+const _dpA=$("duelA").onclick,_dpB=$("duelB").onclick;
+$("duelA").onclick=()=>{dpSnapshot();_dpA()};
+$("duelB").onclick=()=>{dpSnapshot();_dpB()};
+// undo for the regular add-a-game duel
+let duelHist=[];
+function duelSnapshot(){duelHist.push(JSON.stringify({duel,queue,games:games()}));if(duelHist.length>15)duelHist.shift()}
+const _a=$("a").onclick,_b=$("b").onclick;
+$("a").onclick=()=>{duelSnapshot();_a()};
+$("b").onclick=()=>{duelSnapshot();_b()};
+$("duelUndo").onclick=()=>{
+  if(!duelHist.length)return say("Nothing to undo.");
+  const h=JSON.parse(duelHist.pop());
+  duel=h.duel;queue=h.queue;cur().games=h.games;store();render();
 };
 
 try{data=JSON.parse(localStorage.getItem("lists"))}catch(e){}
