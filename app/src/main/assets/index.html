@@ -40,8 +40,8 @@ main{padding-left:2.75rem}
 #name{flex:1;min-width:0;resize:none;field-sizing:content;max-height:12rem;font:inherit;color:inherit;background:var(--card);border:1px solid var(--mute);border-radius:8px;padding:.5rem .75rem}
 #addBtn{align-self:flex-start;min-height:2.6rem}
 #tools{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1rem}
-#ask{position:fixed;inset:0;z-index:5;background:#0008;display:grid;place-items:center;padding:1rem}#ask[hidden]{display:none}
-#ask>div{background:var(--card);border-radius:12px;padding:1.25rem;max-width:20rem}
+#ask,#shareAsk{position:fixed;inset:0;z-index:5;background:#0008;display:grid;place-items:center;padding:1rem}#ask[hidden],#shareAsk[hidden]{display:none}
+#ask>div,#shareAsk>div{background:var(--card);border-radius:12px;padding:1.25rem;max-width:20rem}
 li{flex-wrap:wrap}li .star{top:1.1rem;transform:none}
 .talk svg{display:block;width:1.1rem;height:1.3rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 .talk.has svg{fill:var(--gold);stroke:var(--gold)}
@@ -122,6 +122,8 @@ li{gap:.15rem}li b{min-width:1.6rem}li>button{min-width:1.7rem;padding:0}
 <p id="boundInfo"></p>
 <button id="boundGo" class="go">Save tiers &amp; start duels</button>
 </div></section>
+<div id="shareAsk" hidden><div role="alertdialog" aria-label="Share ranking"><p>Share which list?</p><button id="shareTop">Top 10</button> <button id="shareFull" class="go">Full list</button> <button id="shareNumBtn">Specific number…</button> <button id="shareCancel">Cancel</button>
+<p id="shareNumWrap" hidden>Top <input id="shareNum" type="number" min="1" value="25" style="width:5rem"> <button id="shareNumGo" class="go">Share</button></p></div></div>
 <div id="ask" hidden><div role="alertdialog" aria-labelledby="askText"><p id="askText"></p><button id="no">Cancel</button> <button id="yes" class="go">Yes, do it</button></div></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -187,7 +189,7 @@ $("bottom").onclick=()=>{const l=[...games(),duel.name,...queue];duel=null;queue
 $("a").onclick=()=>{duel.hi=duel.mid;duel.losses=0;step()};
 $("b").onclick=()=>{duel.lo=duel.mid+1;if(++duel.losses>=5)duel.lo=duel.hi;step()};
 $("cancel").onclick=()=>{duel=null;render()};
-const text=()=>cur().name+"\n"+games().map((g,i)=>(i+1)+". "+g+(fresh()[g]?"\n   New to me":"")+(notes()[g]?"\n   Comment: "+notes()[g].replace(/\s*\n\s*/g," "):"")).join("\n");
+const text=(limit)=>cur().name+(limit?" — Top "+limit:"")+"\n"+games().slice(0,limit||undefined).map((g,i)=>(i+1)+". "+g+(fresh()[g]?"\n   New to me":"")+(notes()[g]?"\n   Comment: "+notes()[g].replace(/\s*\n\s*/g," "):"")).join("\n");
 $("menu").onclick=()=>{scrollTo(0,0);openMenu(!$("drawer").classList.contains("open"))};
 document.addEventListener("click",e=>{if(e.target.isConnected&&!e.target.closest("#drawer,#menu,#ask"))openMenu(false)});
 $("new").onclick=()=>add(make("List "+(data.lists.length+1)));
@@ -207,8 +209,16 @@ $("rank").onclick=()=>{let l=data.lists.find(x=>x.id=="fav");
   queue=Object.values(favs()).filter(g=>!have.has(g.toLowerCase()));
   $("favPane").hidden=true;openMenu(false);store();render();next()};
 $("clear").onclick=()=>{ask("Are you sure you want to clear all entries from “"+cur().name+"”? This can’t be undone.",()=>{duel=null;queue=[];cur().notes={};cur().fresh={};cur().tierOf={};cur().tierInfo=null;cur().duelPhase=null;cur().tier=null;shown.clear();save([])})};
-$("export").onclick=()=>{if(window.Android)return Android.share(text());
-  const x=document.createElement("a");x.href=URL.createObjectURL(new Blob([text()],{type:"text/plain"}));x.download="game-ranking.txt";x.click()};
+function doShare(limit){const t=text(limit);
+  if(window.Android)return Android.share(t);
+  const x=document.createElement("a");x.href=URL.createObjectURL(new Blob([t],{type:"text/plain"}));x.download="game-ranking.txt";x.click()}
+$("export").onclick=()=>{if(games().length<=10)return doShare();$("shareAsk").hidden=false};
+$("shareTop").onclick=()=>{$("shareAsk").hidden=true;doShare(10)};
+$("shareFull").onclick=()=>{$("shareAsk").hidden=true;doShare()};
+$("shareCancel").onclick=()=>$("shareAsk").hidden=true;
+$("shareNumBtn").onclick=()=>{$("shareNumWrap").hidden=false;$("shareNum").max=games().length;$("shareNum").focus()};
+$("shareNumGo").onclick=()=>{const n=Math.max(1,Math.min(games().length,+$("shareNum").value||10));
+  $("shareAsk").hidden=true;$("shareNumWrap").hidden=true;doShare(n)};
 $("copy").onclick=()=>{if(window.Android){Android.copy(text());return say("Copied.")}
   navigator.clipboard.writeText(text()).then(()=>say("Copied."),()=>say("Couldn’t copy."))};
 $("import").onclick=()=>$("file").click();
