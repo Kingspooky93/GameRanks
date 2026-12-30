@@ -65,8 +65,19 @@ li{gap:.15rem}li b{min-width:1.6rem}li>button{min-width:1.7rem;padding:0}
 #tierName{font-size:1.6rem;font-weight:800;margin:1rem 0}
 .tierBtns{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
 .tierBtns button{padding:1rem .5rem;font-weight:800}
+
+#tools{position:relative;align-items:center}
+#moreMenu{position:absolute;top:3rem;right:0;z-index:6;background:var(--card);border:1px solid var(--mute);border-radius:10px;padding:.5rem;display:flex;flex-direction:column;gap:.4rem;box-shadow:0 8px 24px #0004}
+#moreMenu[hidden]{display:none}
+#duelBtns{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin:1rem 0}
+#duelBtns button{padding:1.2rem .5rem;font-weight:800}
+#boundPane{position:fixed;inset:0;z-index:4;background:var(--bg);overflow-y:auto}#boundPane[hidden]{display:none}
+#boundPane>div{max-width:34rem;margin:auto;padding:1.25rem}
+#boundPane label{display:block;margin:.6rem 0}
 </style></head><body><main>
-<div id="tools"><button id="save">Save</button> <button id="export" hidden>Share</button> <button id="copy">Copy Ranking</button> <button id="import">Import</button> <button id="bgstats">Import BGStats</button> <button id="rankAll">Rank all</button><input type="file" id="bgfile" accept=".json,.bgsplay,.csv,.txt,application/json,text/csv" hidden> <button id="clear">Clear All</button> <button id="delTop">Delete List</button><input type="file" id="file" accept=".txt" hidden></div>
+<div id="tools"><button id="save">Save</button> <button id="rankAll" class="go">Rank</button> <button id="clear">Clear All</button> <button id="moreBtn" aria-haspopup="true" aria-expanded="false">More ▾</button>
+<div id="moreMenu" hidden><button id="copy">Copy Ranking</button><button id="export" hidden>Share</button><button id="import">Import</button><button id="bgstats">Import BGStats</button><button id="bounds">Set tier sizes…</button><button id="retier">Re-tier list</button><button id="delTop">Delete List</button></div>
+<input type="file" id="bgfile" accept=".json,.bgsplay,.csv,.txt,application/json,text/csv" hidden><input type="file" id="file" accept=".txt" hidden></div>
 <header><button id="menu" aria-label="Show my lists">☰</button><input id="title" aria-label="List name (tap to rename)" maxlength="60"></header>
 <nav id="drawer"><button id="tabFavs">♥ Favorites</button><button id="new" class="go">New list</button><div id="lists"></div><button id="del">Delete this list</button></nav>
 <form id="add"><textarea id="name" rows="1" placeholder="Item Name" aria-label="Item names, separated by commas or one per line"></textarea><button class="go" id="addBtn" aria-label="Add item">+</button></form>
@@ -94,6 +105,18 @@ li{gap:.15rem}li b{min-width:1.6rem}li>button{min-width:1.7rem;padding:0}
 <p><button id="tierSkip">Skip for now</button> <button id="tierUndo">Undo</button></p>
 <p id="tierCounts"></p>
 <button id="tierDone" class="go" hidden>Start head-to-head ranking</button>
+<div id="duelPhase" hidden><p id="duelInfo"></p><strong>Which did you like more?</strong>
+<div id="duelBtns"><button id="duelA" class="go"></button><button id="duelB" class="go"></button></div>
+<p><button id="duelSkipTier">Skip rest of this tier</button> <button id="duelStop">Stop &amp; save</button></p></div>
+</div></section>
+
+<section id="boundPane" hidden><div><button id="boundBack">← Back</button><h2>Tier sizes</h2>
+<p>Already tier-sorted this list? Enter how many games were in each tier, in order. The rest count as “Didn’t like”. Then Rank duels games within each tier.</p>
+<label>Loved <input id="b0" type="number" min="0" style="width:6rem"></label>
+<label>Liked <input id="b1" type="number" min="0" style="width:6rem"></label>
+<label>Meh <input id="b2" type="number" min="0" style="width:6rem"></label>
+<p id="boundInfo"></p>
+<button id="boundGo" class="go">Save tiers &amp; start duels</button>
 </div></section>
 <div id="ask" hidden><div role="alertdialog" aria-labelledby="askText"><p id="askText"></p><button id="no">Cancel</button> <button id="yes" class="go">Yes, do it</button></div></div>
 <script>
@@ -291,10 +314,102 @@ $("tierUndo").onclick=()=>{const h=tierState.history.pop();if(!h)return;
   tierState.queue.unshift(h.g);tierSave();tierRender()};
 $("tierBack").onclick=()=>{$("tierPane").hidden=true;tierSave();render()};
 $("tierDone").onclick=()=>{
-  const ordered=tierState.tiers.flat();
-  cur().games=ordered;cur().tier=null;tierState=null;store();
+  const tiers=tierState.tiers.map(t=>[...t]);
+  cur().games=tiers.flat();cur().tier=null;tierState=null;store();render();
+  dpStart(tiers);if(dp)dpRender()};
+
+
+// ---- Header More menu ----
+$("moreBtn").onclick=e=>{e.stopPropagation();const m=$("moreMenu");m.hidden=!m.hidden;$("moreBtn").setAttribute("aria-expanded",!m.hidden)};
+document.addEventListener("click",e=>{if(!e.target.closest("#moreMenu,#moreBtn"))$("moreMenu").hidden=true});
+for(const id of ["copy","export","import","bgstats","bounds","retier","delTop"])
+  $(id).addEventListener("click",()=>$("moreMenu").hidden=true);
+
+// ---- Duel within tiers ----
+const TIER_NAMES=["Loved","Liked","Meh","Didn’t like"];
+let dp=null; // duel phase state, persisted on cur().duelPhase
+function dpSave(){cur().duelPhase=dp;store()}
+function dpFlatten(){
+  if(!dp)return;
+  const out=[];
+  for(let t=0;t<4;t++){
+    if(t<dp.t)out.push(...dp.tiers[t]);
+    else if(t==dp.t)out.push(...dp.placed,...(dp.cur?[dp.cur.name]:[]),...dp.queue);
+    else out.push(...dp.tiers[t]);
+  }
+  cur().games=out;
+}
+function dpStart(tiers){
+  cur().tierInfo=tiers.map(t=>[...t]);
+  dp={tiers:tiers.map(t=>[...t]),t:-1,placed:[],queue:[],cur:null};
+  dpAdvance();
+}
+function dpAdvance(){
+  if(dp.t>=0)dp.tiers[dp.t]=dp.placed;
+  dp.t++;dp.placed=[];dp.queue=[];dp.cur=null;
+  while(dp.t<4&&dp.tiers[dp.t].length<2)dp.t++;
+  if(dp.t>=4)return dpFinish();
+  const tier=dp.tiers[dp.t];
+  dp.placed=[tier[0]];dp.queue=tier.slice(1);dpNextGame();
+}
+function dpNextGame(){
+  if(!dp.queue.length){dpAdvance();return}
+  dp.cur={name:dp.queue.shift(),lo:0,hi:dp.placed.length,losses:0};
+  dpStep();
+}
+function dpStep(){
+  if(dp.cur.lo<dp.cur.hi){dpSave();dpRender();return}
+  dp.placed.splice(dp.cur.lo,0,dp.cur.name);dp.cur=null;dpFlatten();dpSave();dpNextGame();
+}
+function dpFinish(){
+  cur().tierInfo=dp.tiers.map(t=>[...t]);
+  cur().games=dp.tiers.flat();dp=null;cur().duelPhase=null;store();
   $("tierPane").hidden=true;render();
-  say("Tiers applied — Loved on top. Use ↑ ↓ to fine-tune the order.")};
+  say("Head-to-head ranking done. Loved on top, in order.");
+}
+function dpRender(){
+  if(!dp)return;
+  $("tierPane").hidden=false;
+  $("tierName").textContent="";$("tierInfo").textContent="";
+  document.querySelector(".tierBtns").style.display="none";
+  $("tierSkip").hidden=$("tierUndo").hidden=true;$("tierDone").hidden=true;
+  $("duelPhase").hidden=false;
+  const mid=(dp.cur.lo+dp.cur.hi)>>1;dp.cur.mid=mid;
+  $("duelA").textContent=dp.cur.name;$("duelB").textContent=dp.placed[mid];
+  const left=dp.queue.length+1;
+  $("duelInfo").textContent=TIER_NAMES[dp.t]+" tier · "+left+" game"+(left==1?"":"s")+" left to place · "+dp.placed.length+" placed";
+  $("tierCounts").textContent=TIER_NAMES.map((t,i)=>t+": "+(i<dp.t?dp.tiers[i].length:i==dp.t?dp.placed.length+left:dp.tiers[i].length)).join(" · ");
+}
+$("duelA").onclick=()=>{dp.cur.hi=dp.cur.mid;dp.cur.losses=0;dpStep()};
+$("duelB").onclick=()=>{dp.cur.lo=dp.cur.mid+1;if(++dp.cur.losses>=5)dp.cur.lo=dp.placed.length;dpStep()};
+$("duelSkipTier").onclick=()=>{dp.placed.push(...(dp.cur?[dp.cur.name]:[]),...dp.queue);dp.queue=[];dp.cur=null;dpAdvance();if(dp)dpRender()};
+$("duelStop").onclick=()=>{dpFlatten();dpSave();$("tierPane").hidden=true;render();say("Saved. Tap Rank to pick up the head-to-heads where you left off.")};
+function tierUIRestore(){
+  document.querySelector(".tierBtns").style.display="";
+  $("tierSkip").hidden=$("tierUndo").hidden=false;$("duelPhase").hidden=true;
+}
+// Rank button: resume duels > start duels from tier info > tier sort
+const _rankAllOld=$("rankAll").onclick;
+$("rankAll").onclick=()=>{
+  if(cur().duelPhase){dp=cur().duelPhase;$("tierPane").hidden=false;dpRender();return}
+  if(cur().tierInfo&&cur().tierInfo.some(t=>t.length>1)){dpStart(cur().tierInfo);if(dp)dpRender();return}
+  tierUIRestore();_rankAllOld();
+};
+$("retier").onclick=()=>{cur().tier=null;cur().tierInfo=null;cur().duelPhase=null;dp=null;store();tierUIRestore();_rankAllOld()};
+// Tier sizes pane (for lists tiered before duel phase existed)
+$("bounds").onclick=()=>{$("boundPane").hidden=false;boundRefresh()};
+$("boundBack").onclick=()=>$("boundPane").hidden=true;
+function boundRefresh(){
+  const n=games().length,a=+$("b0").value||0,b=+$("b1").value||0,c=+$("b2").value||0;
+  $("boundInfo").textContent=n+" games on this list · Didn’t like would be "+Math.max(0,n-a-b-c)+".";
+  $("boundGo").disabled=a+b+c>n||!(a+b+c);
+}
+for(const id of ["b0","b1","b2"])$(id).oninput=boundRefresh;
+$("boundGo").onclick=()=>{
+  const g=[...games()],a=+$("b0").value||0,b=+$("b1").value||0,c=+$("b2").value||0;
+  const tiers=[g.slice(0,a),g.slice(a,a+b),g.slice(a+b,a+b+c),g.slice(a+b+c)];
+  $("boundPane").hidden=true;dpStart(tiers);if(dp)dpRender();
+};
 
 try{data=JSON.parse(localStorage.getItem("lists"))}catch(e){}
 if(!data){
