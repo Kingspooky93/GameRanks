@@ -74,13 +74,17 @@ li{gap:.15rem}li b{min-width:1.6rem}li>button{min-width:1.7rem;padding:0}
 #boundPane{position:fixed;inset:0;z-index:4;background:var(--bg);overflow-y:auto}#boundPane[hidden]{display:none}
 #boundPane>div{max-width:34rem;margin:auto;padding:1.25rem}
 #boundPane label{display:block;margin:.6rem 0}
+
+.tierBadge{display:inline-block;margin-left:.4rem;padding:0 .5rem;border-radius:1rem;font-size:.72rem;font-weight:800;vertical-align:middle;cursor:pointer;border:0}
+.tb0{background:#f2b42c;color:#1c2340}.tb1{background:#2e9e5b;color:#fff}.tb2{background:#8a90a8;color:#fff}.tb3{background:#3a3f55;color:#fff}
+#tierSummary{color:var(--mute);font-size:.85rem;margin:.25rem 0 .75rem}
 </style></head><body><main>
 <div id="tools"><button id="save">Save</button> <button id="rankAll" class="go">Rank</button> <button id="clear">Clear All</button> <button id="moreBtn" aria-haspopup="true" aria-expanded="false">More ▾</button>
 <div id="moreMenu" hidden><button id="copy">Copy Ranking</button><button id="export" hidden>Share</button><button id="import">Import</button><button id="bgstats">Import BGStats</button><button id="bounds">Set tier sizes…</button><button id="retier">Re-tier list</button><button id="delTop">Delete List</button></div>
 <input type="file" id="bgfile" accept=".json,.bgsplay,.csv,.txt,application/json,text/csv" hidden><input type="file" id="file" accept=".txt" hidden></div>
 <header><button id="menu" aria-label="Show my lists">☰</button><input id="title" aria-label="List name (tap to rename)" maxlength="60"></header>
 <nav id="drawer"><button id="tabFavs">♥ Favorites</button><button id="new" class="go">New list</button><div id="lists"></div><button id="del">Delete this list</button></nav>
-<form id="add"><textarea id="name" rows="1" placeholder="Item Name" aria-label="Item names, separated by commas or one per line"></textarea><button class="go" id="addBtn" aria-label="Add item">+</button></form>
+<p id="tierSummary" hidden></p><form id="add"><textarea id="name" rows="1" placeholder="Item Name" aria-label="Item names, separated by commas or one per line"></textarea><button class="go" id="addBtn" aria-label="Add item">+</button></form>
 <label style="display:flex;gap:.5rem;align-items:center;margin-top:.5rem"><input type="checkbox" id="isNew">New to me?</label>
 <section id="duel" hidden><strong>Which did you like more?</strong><div><button id="a" class="go"></button><button id="b" class="go"></button></div><button id="bottom">Add the rest at the bottom</button> <button id="duelUndo">Undo</button> <button id="cancel">Stop adding</button></section>
 <ol id="list"></ol>
@@ -153,13 +157,13 @@ function btn(text,label,fn,off){const x=document.createElement("button");x.textC
 function move(i,d){const l=[...games()];[l[i],l[i+d]]=[l[i+d],l[i]];save(l)}
 function render(){
   const l=games();
-  $("title").value=cur().name;renderFavs();
+  $("title").value=cur().name;renderFavs();tierSummary();
   $("lists").replaceChildren(...data.lists.map(x=>{const b=document.createElement("button");b.textContent=x.name+" ("+x.games.length+")";
     if(x.id==data.current)b.className="go";
     b.onclick=()=>{data.current=x.id;duel=null;openMenu(false);store();say("");render()};return b}));
   $("list").replaceChildren(...l.map((g,i)=>{
     const li=document.createElement("li"),n=document.createElement("b"),s=document.createElement("span");
-    n.textContent=i+1;s.textContent=g;{const on=!!fresh()[g],t=btn(on?"First Play":"+ First Play",(on?"Remove First Play tag from ":"Tag as First Play: ")+g,()=>{if(on)delete fresh()[g];else fresh()[g]=true;store();render()});t.className="tag"+(on?" on":"");t.ariaPressed=on;s.append(t)}
+    n.textContent=i+1;s.textContent=g;{const b=tierBadge(g);if(b)s.append(b)}{const on=!!fresh()[g],t=btn(on?"First Play":"+ First Play",(on?"Remove First Play tag from ":"Tag as First Play: ")+g,()=>{if(on)delete fresh()[g];else fresh()[g]=true;store();render()});t.className="tag"+(on?" on":"");t.ariaPressed=on;s.append(t)}
     li.append(n,...(i?[]:[Object.assign(document.createElement("span"),{className:"star r"+(i+1),textContent:"★\uFE0E",title:"Ranked #"+(i+1)})]),s,heart(g),talk(g),btn("↑","Move "+g+" up",()=>move(i,-1),!i),btn("↓","Move "+g+" down",()=>move(i,1),i==l.length-1),btn("✕","Remove "+g,()=>{delete notes()[g];delete fresh()[g];shown.delete(key(g));delete drafts[key(g)];save(l.filter((_,k)=>k!=i))}));
     if(shown.has(key(g)))li.append(panel(g));
     return li}));
@@ -202,7 +206,7 @@ $("rank").onclick=()=>{let l=data.lists.find(x=>x.id=="fav");
   const have=new Set(l.games.map(g=>g.toLowerCase()));
   queue=Object.values(favs()).filter(g=>!have.has(g.toLowerCase()));
   $("favPane").hidden=true;openMenu(false);store();render();next()};
-$("clear").onclick=()=>{ask("Are you sure you want to clear all entries from “"+cur().name+"”? This can’t be undone.",()=>{duel=null;queue=[];cur().notes={};cur().fresh={};shown.clear();save([])})};
+$("clear").onclick=()=>{ask("Are you sure you want to clear all entries from “"+cur().name+"”? This can’t be undone.",()=>{duel=null;queue=[];cur().notes={};cur().fresh={};cur().tierOf={};cur().tierInfo=null;cur().duelPhase=null;cur().tier=null;shown.clear();save([])})};
 $("export").onclick=()=>{if(window.Android)return Android.share(text());
   const x=document.createElement("a");x.href=URL.createObjectURL(new Blob([text()],{type:"text/plain"}));x.download="game-ranking.txt";x.click()};
 $("copy").onclick=()=>{if(window.Android){Android.copy(text());return say("Copied.")}
@@ -307,10 +311,10 @@ $("rankAll").onclick=()=>{
   $("tierPane").hidden=false;tierRender()};
 document.querySelectorAll(".tierBtns button").forEach(b=>b.onclick=()=>{
   const g=tierState.queue.shift(),t=+b.dataset.tier;
-  tierState.tiers[t].push(g);tierState.history.push({g,t});tierSave();tierRender()});
+  tierState.tiers[t].push(g);(cur().tierOf??={})[g]=t;tierState.history.push({g,t});tierSave();tierRender()});
 $("tierSkip").onclick=()=>{tierState.queue.push(tierState.queue.shift());tierSave();tierRender()};
 $("tierUndo").onclick=()=>{const h=tierState.history.pop();if(!h)return;
-  tierState.tiers[h.t]=tierState.tiers[h.t].filter(x=>x!=h.g);
+  tierState.tiers[h.t]=tierState.tiers[h.t].filter(x=>x!=h.g);if(cur().tierOf)delete cur().tierOf[h.g];
   tierState.queue.unshift(h.g);tierSave();tierRender()};
 $("tierBack").onclick=()=>{$("tierPane").hidden=true;tierSave();render()};
 $("tierDone").onclick=()=>{
@@ -395,7 +399,7 @@ $("rankAll").onclick=()=>{
   if(cur().tierInfo&&cur().tierInfo.some(t=>t.length>1)){dpStart(cur().tierInfo);if(dp)dpRender();return}
   tierUIRestore();_rankAllOld();
 };
-$("retier").onclick=()=>{cur().tier=null;cur().tierInfo=null;cur().duelPhase=null;dp=null;store();tierUIRestore();_rankAllOld()};
+$("retier").onclick=()=>{cur().tier=null;cur().tierInfo=null;cur().duelPhase=null;cur().tierOf={};dp=null;store();tierUIRestore();_rankAllOld()};
 // Tier sizes pane (for lists tiered before duel phase existed)
 $("bounds").onclick=()=>{$("boundPane").hidden=false;boundRefresh()};
 $("boundBack").onclick=()=>$("boundPane").hidden=true;
@@ -438,6 +442,39 @@ $("duelUndo").onclick=()=>{
   const h=JSON.parse(duelHist.pop());
   duel=h.duel;queue=h.queue;cur().games=h.games;store();render();
 };
+
+
+// ---- Remembered tier marks ----
+function syncTierOf(tiers){cur().tierOf={};tiers.forEach((t,i)=>t.forEach(g=>cur().tierOf[g]=i))}
+const _dpStart=dpStart;
+dpStart=function(tiers){syncTierOf(tiers);_dpStart(tiers)};
+function tierBadge(g){
+  const t=cur().tierOf&&cur().tierOf[g];
+  if(t==null)return null;
+  const b=document.createElement("button");
+  b.className="tierBadge tb"+t;b.textContent=TIER_NAMES[t];
+  b.title="Tap to change tier";b.ariaLabel=g+" is "+TIER_NAMES[t]+". Tap to change tier.";
+  b.onclick=e=>{e.stopPropagation();cycleTier(g)};
+  return b;
+}
+function cycleTier(g){
+  if(cur().duelPhase)return say("Finish or stop the head-to-heads first, then change tiers.");
+  const curT=cur().tierOf[g],next=(curT+1)%4;
+  cur().tierOf[g]=next;
+  // rebuild tier blocks from current order, moving g to end of its new tier
+  const tiers=[[],[],[],[]];
+  for(const x of games())if(x!=g)tiers[cur().tierOf[x]??1].push(x);
+  tiers[next].push(g);
+  cur().tierInfo=tiers;cur().games=tiers.flat();store();render();
+  say(g+" moved to "+TIER_NAMES[next]+".");
+}
+function tierSummary(){
+  const el=$("tierSummary");if(!el)return;
+  const counts=[0,0,0,0];let any=false;
+  for(const g of games()){const t=cur().tierOf&&cur().tierOf[g];if(t!=null){counts[t]++;any=true}}
+  el.hidden=!any;
+  if(any)el.textContent=TIER_NAMES.map((t,i)=>t+" "+counts[i]).join(" · ");
+}
 
 try{data=JSON.parse(localStorage.getItem("lists"))}catch(e){}
 if(!data){
