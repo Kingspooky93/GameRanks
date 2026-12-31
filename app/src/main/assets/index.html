@@ -585,7 +585,7 @@ function collRender(){
     g.time?(g.minTime&&g.minTime!=g.time?g.minTime+"–"+g.time:g.time)+" min":""].filter(Boolean).join(" · ");
   const row=(g,cls)=>{const li=document.createElement("li");if(cls)li.className=cls;
     const hue=[...g.name].reduce((a,c)=>a+c.charCodeAt(0),0)%360;
-    li.innerHTML='<div class="boxArt" style="background:linear-gradient(135deg,hsl('+hue+',55%,42%),hsl('+((hue+40)%360)+',60%,30%))">'+g.name.replace(/[^A-Za-z0-9]/g,"").slice(0,2).toUpperCase()+'</div><strong></strong>"+(g.copies>1?'<span class="copiesTag">×'+g.copies+' copies</span>':"")+(g.wantToPlay?'<span class="wantTag">want to play</span>':"")+'<div class="collMeta"></div>';
+    li.innerHTML='<div class="boxArt" style="background:linear-gradient(135deg,hsl('+hue+',55%,42%),hsl('+((hue+40)%360)+',60%,30%))">'+g.name.replace(/[^A-Za-z0-9]/g,"").slice(0,2).toUpperCase()+'</div><strong></strong>'+(g.copies>1?'<span class="copiesTag">×'+g.copies+' copies</span>':"")+(g.wantToPlay?'<span class="wantTag">want to play</span>':"")+'<div class="collMeta"></div>';
     li.querySelector("strong").textContent=g.name;li.querySelector(".collMeta").textContent=meta(g);return li};
   for(const g of shown){
     const exps=(expsByBase[g.name]||[]).filter(e=>list.includes(e)||!$("collPlayers").value&&!$("collTime").value&&!$("collSearch").value&&!$("collWant").checked);
