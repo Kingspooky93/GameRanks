@@ -22,7 +22,7 @@ ol{list-style:none;padding:0}
 li{display:flex;align-items:center;gap:.5rem;background:var(--card);border-radius:10px;padding:.5rem;margin-bottom:.4rem}
 li b{font-size:1.5rem;font-weight:800;min-width:2.2rem;text-align:center}
 li span:not(.star){flex:1;overflow-wrap:anywhere}
-li:nth-child(-n+10){border-left:6px solid var(--gold);padding-block:.9rem}
+#list>li:nth-child(-n+10){border-left:6px solid var(--gold);padding-block:.9rem}
 li button{padding:.3rem .6rem}
 p{color:var(--mute)}
 header{display:flex;gap:.5rem;margin-bottom:1rem}#title{flex:1;min-width:0;font-size:1.4rem;font-weight:800}
@@ -85,7 +85,11 @@ li{gap:.15rem}li b{min-width:1.6rem}li>button{min-width:1.7rem;padding:0}
 #collList{list-style:none;padding:0}
 #collList li{padding:.55rem .25rem;border-bottom:1px solid rgba(128,128,128,.25)}
 .collMeta{color:var(--mute);font-size:.85rem}
-.wantTag{background:#2e9e5b;color:#fff;border-radius:1rem;padding:0 .5rem;font-size:.72rem;font-weight:800;margin-left:.4rem}
+.wantTag{background:#2e9e5b;color:#fff;border-radius:1rem;padding:.1rem .55rem;font-size:.72rem;font-weight:800;margin-left:.4rem;white-space:nowrap;display:inline-block}
+#collList li{display:block}
+#collList li.expansion{border-left:6px solid #8a50b2;margin-left:1.25rem}
+#collList li.hasExp{cursor:pointer}
+.expToggle{color:var(--mute);font-size:.85rem;margin-left:.4rem;white-space:nowrap}
 </style></head><body><main>
 <div id="tools"><button id="save">Save</button> <button id="rankAll" class="go">Rank</button> <button id="clear">Clear All</button> <button id="moreBtn" aria-haspopup="true" aria-expanded="false">More ▾</button>
 <div id="moreMenu" hidden><button id="copy">Copy Ranking</button><button id="export" hidden>Share</button><button id="import">Import</button><button id="bgstats">Import BGStats</button><button id="bounds">Set tier sizes…</button><button id="retier">Re-tier list</button><button id="delTop">Delete List</button></div>
@@ -104,7 +108,7 @@ li{gap:.15rem}li b{min-width:1.6rem}li>button{min-width:1.7rem;padding:0}
 <div class="collFilters">
 <label>Players <select id="collPlayers"><option value="">Any</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
 <label>Max time <select id="collTime"><option value="">Any</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">1 hour</option><option value="90">90 min</option><option value="120">2 hours</option><option value="180">3 hours</option></select></label>
-<label>Sort <select id="collSort"><option value="name">Name</option><option value="time">Shortest first</option><option value="weight">Lightest first</option><option value="rating">BGG rating</option><option value="plays">Most played</option></select></label>
+<label>Sort <select id="collSort"><option value="name">Name</option><option value="time">Shortest first</option></select></label>
 <input id="collSearch" type="search" placeholder="Search…" aria-label="Search collection">
 <label><input type="checkbox" id="collWant"> Want to play only</label>
 </div>
@@ -530,7 +534,7 @@ function parseBGGCollection(text){
       time:num(c,"playingtime")||num(c,"maxplaytime"),minTime:num(c,"minplaytime"),
       weight:num(c,"avgweight"),rating:num(c,"average"),plays:num(c,"numplays"),
       year:num(c,"yearpublished"),wantToPlay:c[idx("wanttoplay")]=="1",
-      wishlist:c[idx("wishlist")]=="1",own:c[idx("own")]=="1"});}
+      wishlist:c[idx("wishlist")]=="1",own:c[idx("own")]=="1",type:c[idx("itemtype")]||""});}
   return out;
 }
 function collFiltered(){
@@ -541,16 +545,37 @@ function collFiltered(){
     sort=="rating"?b.rating-a.rating:sort=="plays"?b.plays-a.plays:a.name.localeCompare(b.name));
   return list;
 }
+function collBaseFor(g,bases){
+  const prefix=g.name.split(/:| – | - /)[0].trim().toLowerCase();
+  return bases.find(b=>{const bn=b.name.toLowerCase();
+    return bn===prefix||bn.startsWith(prefix+" (")||prefix.startsWith(bn)});
+}
+let collOpen=new Set();
 function collRender(){
   const list=collFiltered(),ul=$("collList");ul.innerHTML="";
-  $("collInfo").textContent=coll().length?list.length+" of "+coll().length+" games":"No collection yet — import your BGG collection CSV to get started.";
-  for(const g of list){const li=document.createElement("li");
-    const players=g.minP?(g.minP==g.maxP?g.minP:g.minP+"–"+g.maxP)+" players":"";
-    const time=g.time?(g.minTime&&g.minTime!=g.time?g.minTime+"–"+g.time:g.time)+" min":"";
-    const meta=[players,time,g.weight?"weight "+g.weight.toFixed(1):"",g.rating?"★ "+g.rating.toFixed(1):"",g.plays?g.plays+" plays":""].filter(Boolean).join(" · ");
+  const bases=coll().filter(g=>g.type!=="expansion");
+  const expsByBase={};const orphans=[];
+  for(const g of coll().filter(g=>g.type==="expansion")){
+    const base=collBaseFor(g,bases);
+    if(base)(expsByBase[base.name]=expsByBase[base.name]||[]).push(g);else orphans.push(g);}
+  const shown=list.filter(g=>g.type!=="expansion"||orphans.includes(g));
+  $("collInfo").textContent=coll().length?shown.length+" games shown ("+coll().length+" total incl. expansions)":"No collection yet — import your BGG collection CSV to get started.";
+  const meta=g=>[g.minP?(g.minP==g.maxP?g.minP:g.minP+"–"+g.maxP)+" players":"",
+    g.time?(g.minTime&&g.minTime!=g.time?g.minTime+"–"+g.time:g.time)+" min":""].filter(Boolean).join(" · ");
+  const row=(g,cls)=>{const li=document.createElement("li");if(cls)li.className=cls;
     li.innerHTML="<strong></strong>"+(g.wantToPlay?'<span class="wantTag">want to play</span>':"")+'<div class="collMeta"></div>';
-    li.querySelector("strong").textContent=g.name;li.querySelector(".collMeta").textContent=meta;
-    ul.appendChild(li);}
+    li.querySelector("strong").textContent=g.name;li.querySelector(".collMeta").textContent=meta(g);return li};
+  for(const g of shown){
+    const exps=(expsByBase[g.name]||[]).filter(e=>list.includes(e)||!$("collPlayers").value&&!$("collTime").value&&!$("collSearch").value&&!$("collWant").checked);
+    const li=row(g,g.type==="expansion"?"expansion":"");
+    if(exps.length){li.classList.add("hasExp");
+      const t=document.createElement("span");t.className="expToggle";
+      t.textContent=(collOpen.has(g.name)?"▾ ":"▸ ")+exps.length+" expansion"+(exps.length>1?"s":"");
+      li.querySelector("strong").after(t);
+      li.onclick=()=>{collOpen.has(g.name)?collOpen.delete(g.name):collOpen.add(g.name);collRender()};}
+    ul.appendChild(li);
+    if(exps.length&&collOpen.has(g.name))for(const e of exps)ul.appendChild(row(e,"expansion"));
+  }
 }
 $("tabColl").onclick=()=>{openMenu(false);$("collPane").hidden=false;collRender()};
 $("collBack").onclick=()=>{$("collPane").hidden=true};
