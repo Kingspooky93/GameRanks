@@ -82,9 +82,16 @@ li{gap:.15rem}li b{min-width:1.6rem}li>button{min-width:1.7rem;padding:0}
 #collPane>div{max-width:44rem;margin:auto}
 .collFilters{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.75rem 0}
 .collFilters select,.collFilters input{padding:.45rem;border-radius:.5rem}
-#collList{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.75rem}
+#collList{list-style:none;padding:0}
+#collList.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.75rem}
+#collList:not(.cards) .boxArt{display:none}
+#collList:not(.cards) li{border-bottom:1px solid rgba(128,128,128,.25);border-radius:0;box-shadow:none;padding:.55rem 7.5rem .55rem .25rem;margin:0;background:none}
+#collList:not(.cards) li strong{padding:0}
+#collList:not(.cards) .collMeta{padding:0}
+#collList:not(.cards) .copiesTag{margin:0 0 0 .4rem}
+#collList:not(.cards) .expToggle{margin:.35rem 0 0}
 #collList li{background:var(--card);border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.18);overflow:hidden;padding:0 0 .6rem;margin:0}
-.boxArt{height:74px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:2rem;font-weight:800;text-shadow:0 1px 3px rgba(0,0,0,.4)}
+.boxArt{min-height:74px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.05rem;font-weight:800;text-shadow:0 1px 3px rgba(0,0,0,.4);text-align:center;padding:.6rem;line-height:1.2}
 #collList li strong{display:block;padding:.5rem .6rem 0;line-height:1.25}
 #collList .collMeta{padding:.15rem .6rem 0}
 #collList li.expansion{border-left:6px solid #8a50b2;margin-left:0}
@@ -130,6 +137,7 @@ li{gap:.15rem}li b{min-width:1.6rem}li>button{min-width:1.7rem;padding:0}
 <label>Sort <select id="collSort"><option value="name">Name</option><option value="time">Shortest first</option></select></label>
 <input id="collSearch" type="search" placeholder="Search…" aria-label="Search collection">
 <label><input type="checkbox" id="collWant"> Want to play only</label>
+<label>View <select id="collView"><option value="list">List</option><option value="cards">Cards</option></select></label>
 </div></details>
 <input type="file" id="collFile" accept="*/*" hidden>
 <ul id="collList"></ul></div></section>
@@ -573,7 +581,7 @@ function collBaseFor(g,bases){
 }
 let collOpen=new Set();
 function collRender(){
-  const list=collFiltered(),ul=$("collList");ul.innerHTML="";
+  const list=collFiltered(),ul=$("collList");ul.innerHTML="";ul.className=data.collView==="cards"?"cards":"";
   const bases=coll().filter(g=>g.type!=="expansion");
   const expsByBase={};const orphans=[];
   for(const g of coll().filter(g=>g.type==="expansion")){
@@ -585,7 +593,7 @@ function collRender(){
     g.time?(g.minTime&&g.minTime!=g.time?g.minTime+"–"+g.time:g.time)+" min":""].filter(Boolean).join(" · ");
   const row=(g,cls)=>{const li=document.createElement("li");if(cls)li.className=cls;
     const hue=[...g.name].reduce((a,c)=>a+c.charCodeAt(0),0)%360;
-    li.innerHTML='<div class="boxArt" style="background:linear-gradient(135deg,hsl('+hue+',55%,42%),hsl('+((hue+40)%360)+',60%,30%))">'+g.name.replace(/[^A-Za-z0-9]/g,"").slice(0,2).toUpperCase()+'</div><strong></strong>'+(g.copies>1?'<span class="copiesTag">×'+g.copies+' copies</span>':"")+(g.wantToPlay?'<span class="wantTag">want to play</span>':"")+'<div class="collMeta"></div>';
+    li.innerHTML='<div class="boxArt" style="background:linear-gradient(135deg,hsl('+hue+',55%,42%),hsl('+((hue+40)%360)+',60%,30%))">'+g.name.split(/:| – | - /)[0].replace(/\s*\(.*\)\s*/g,"").trim()+'</div><strong></strong>'+(g.copies>1?'<span class="copiesTag">×'+g.copies+' copies</span>':"")+(g.wantToPlay?'<span class="wantTag">want to play</span>':"")+'<div class="collMeta"></div>';
     li.querySelector("strong").textContent=g.name;li.querySelector(".collMeta").textContent=meta(g);return li};
   for(const g of shown){
     const exps=(expsByBase[g.name]||[]).filter(e=>list.includes(e)||!$("collPlayers").value&&!$("collTime").value&&!$("collSearch").value&&!$("collWant").checked);
@@ -604,6 +612,8 @@ $("collRankings").onclick=()=>{$("collPane").hidden=true};
 $("collFavs").onclick=()=>{$("collPane").hidden=true;$("tabFavs").click()};
 $("collMoreBtn").onclick=()=>{const m=$("collMore");m.hidden=!m.hidden;$("collMoreBtn").setAttribute("aria-expanded",!m.hidden)};
 ["collPlayers","collTime","collSort","collWant"].forEach(id=>$(id).onchange=collRender);
+$("collView").value=data.collView||"list";
+$("collView").onchange=()=>{data.collView=$("collView").value;store();collRender()};
 $("collSearch").oninput=collRender;
 $("collImport").onclick=()=>$("collFile").click();
 $("collFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;
