@@ -182,7 +182,7 @@ li{gap:.15rem}li b{min-width:1.6rem}li>button{min-width:1.7rem;padding:0}
 <div id="tagPane" hidden><div><h3 id="tagTitle" style="margin-top:0"></h3>
 <p class="collMeta">Tap tags to add/remove. Your tags are kept when you re-import the CSV.</p>
 <div id="tagChoices"></div>
-<p style="margin:.8rem 0 .3rem"><strong>Comments</strong></p><textarea id="tagComment" rows="3" placeholder="Your thoughts on this game…" style="width:100%;box-sizing:border-box"></textarea><p><input id="tagCustom" placeholder="Custom tag…" maxlength="24"> <button id="tagAdd" class="go">Add</button></p>
+<p style="margin:.8rem 0 .3rem"><strong>Condition</strong></p><div id="tagCondition"></div><p style="margin:.8rem 0 .3rem"><strong>Comments</strong></p><textarea id="tagComment" rows="3" placeholder="Your thoughts on this game…" style="width:100%;box-sizing:border-box"></textarea><p><input id="tagCustom" placeholder="Custom tag…" maxlength="24"> <button id="tagAdd" class="go">Add</button></p>
 <p><button id="tagDone" class="go">Done</button></p></div></div>
 <div id="ask" hidden><div role="alertdialog" aria-labelledby="askText"><p id="askText"></p><button id="no">Cancel</button> <button id="yes" class="go">Yes, do it</button></div></div>
 <script>
@@ -609,6 +609,7 @@ function collRender(){
     if(tags.length){const d=document.createElement("div");
       d.innerHTML=tags.map(t=>'<span class="tagChip"></span>').join("");
       [...d.children].forEach((c,i)=>c.textContent=tags[i]);li.appendChild(d)}
+    const cond=(data.collCondition||{})[g.name];if(cond){const d=document.createElement("div");d.innerHTML='<span class="tagChip" style="background:#fdf3e0;color:#92600a"></span>';d.firstChild.textContent="Condition: "+cond;li.appendChild(d)}
     const cm=(data.collComments||{})[g.name];if(cm){const d=document.createElement("div");d.className="collMeta";d.style.fontStyle="italic";d.textContent="💬 "+cm;li.appendChild(d)}
     li.title="Tap to edit tags & comments";
     li.addEventListener("click",e=>{if(!e.target.closest(".expToggle"))openTagEditor(g)});
@@ -649,7 +650,15 @@ const tagsFor=g=>{const t=[...(collTags()[g.name]||[])];
   if(g.wantToPlay&&!t.includes("Want to Play"))t.unshift("Want to Play");return t};
 let tagGame=null;
 const collComments=()=>data.collComments??(data.collComments={});
-function openTagEditor(g){tagGame=g;$("tagTitle").textContent=g.name;$("tagComment").value=collComments()[g.name]||"";$("tagPane").hidden=false;tagRender()}
+const CONDITIONS=["New in Shrink","Like New","Very Good","Acceptable","Bad"];
+const collCondition=()=>data.collCondition??(data.collCondition={});
+function conditionRender(){const box=$("tagCondition");box.innerHTML="";
+  for(const c of CONDITIONS){const b=document.createElement("button");
+    b.className="tagChip"+(collCondition()[tagGame.name]===c?" on":"");b.textContent=c;
+    b.onclick=()=>{collCondition()[tagGame.name]===c?delete collCondition()[tagGame.name]:collCondition()[tagGame.name]=c;
+      store();conditionRender();collRender()};
+    box.appendChild(b)}}
+function openTagEditor(g){tagGame=g;$("tagTitle").textContent=g.name;$("tagComment").value=collComments()[g.name]||"";$("tagPane").hidden=false;tagRender();conditionRender()}
 function tagRender(){const box=$("tagChoices");box.innerHTML="";
   const mine=collTags()[tagGame.name]||[];
   const all=[...new Set([...PRESET_TAGS,...mine])];
