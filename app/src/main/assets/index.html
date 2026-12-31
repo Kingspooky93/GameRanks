@@ -182,7 +182,7 @@ li{gap:.15rem}li b{min-width:1.6rem}li>button{min-width:1.7rem;padding:0}
 <div id="tagPane" hidden><div><h3 id="tagTitle" style="margin-top:0"></h3>
 <p class="collMeta">Tap tags to add/remove. Your tags are kept when you re-import the CSV.</p>
 <div id="tagChoices"></div>
-<p style="margin:.8rem 0 .3rem"><strong>Condition</strong></p><div id="tagCondition"></div><p style="margin:.8rem 0 .3rem"><strong>Comments</strong></p><textarea id="tagComment" rows="3" placeholder="Your thoughts on this game…" style="width:100%;box-sizing:border-box"></textarea><p><input id="tagCustom" placeholder="Custom tag…" maxlength="24"> <button id="tagAdd" class="go">Add</button></p>
+<p style="margin:.8rem 0 .3rem"><strong>Expansion of</strong></p><select id="tagBase" style="width:100%"></select><p style="margin:.8rem 0 .3rem"><strong>Condition</strong></p><div id="tagCondition"></div><p style="margin:.8rem 0 .3rem"><strong>Comments</strong></p><textarea id="tagComment" rows="3" placeholder="Your thoughts on this game…" style="width:100%;box-sizing:border-box"></textarea><p><input id="tagCustom" placeholder="Custom tag…" maxlength="24"> <button id="tagAdd" class="go">Add</button></p>
 <p><button id="tagDone" class="go">Done</button></p></div></div>
 <div id="ask" hidden><div role="alertdialog" aria-labelledby="askText"><p id="askText"></p><button id="no">Cancel</button> <button id="yes" class="go">Yes, do it</button></div></div>
 <script>
@@ -584,20 +584,23 @@ function collFiltered(){
     sort=="rating"?b.rating-a.rating:sort=="plays"?b.plays-a.plays:a.name.localeCompare(b.name));
   return list;
 }
+const normName=n=>n.toLowerCase().replace(/[^a-z0-9 ]/g,"").replace(/\s+/g," ").trim();
 function collBaseFor(g,bases){
-  const prefix=g.name.split(/:| – | - /)[0].trim().toLowerCase();
-  return bases.find(b=>{const bn=b.name.toLowerCase();
-    return bn===prefix||bn.startsWith(prefix+" (")||bn.startsWith(prefix+":")||prefix.startsWith(bn)});
+  const ov=(data.collExpOverride||{})[g.name];
+  if(ov!==undefined)return ov?bases.find(b=>b.name===ov)||null:null;
+  const prefix=normName(g.name.split(/:| – | - /)[0]);
+  return bases.find(b=>{const bn=normName(b.name);
+    return bn===prefix||bn.startsWith(prefix+" ")||prefix.startsWith(bn)});
 }
 let collOpen=new Set();
 function collRender(){
   const list=collFiltered(),ul=$("collList");ul.innerHTML="";ul.className=data.collView==="cards"?"cards":"";
   const bases=coll().filter(g=>g.type!=="expansion");
   const expsByBase={};const orphans=[];
-  for(const g of coll().filter(g=>g.type==="expansion")){
+  for(const g of coll().filter(g=>{const ov=(data.collExpOverride||{})[g.name];return ov!==undefined?!!ov:g.type==="expansion"})){
     const base=collBaseFor(g,bases);
     if(base)(expsByBase[base.name]=expsByBase[base.name]||[]).push(g);else orphans.push(g);}
-  const shown=list.filter(g=>g.type!=="expansion"||orphans.includes(g));
+  const shown=list.filter(g=>{const ov=(data.collExpOverride||{})[g.name];const isExp=ov!==undefined?!!ov:g.type==="expansion";return !isExp||orphans.includes(g)});
   $("collInfo").textContent=coll().length?shown.length+" games shown ("+coll().length+" total incl. expansions)":"No collection yet — import your BGG collection CSV to get started.";
   const meta=g=>[g.minP?(g.minP==g.maxP?g.minP:g.minP+"–"+g.maxP)+" players":"",
     g.time?(g.minTime&&g.minTime!=g.time?g.minTime+"–"+g.time:g.time)+" min":""].filter(Boolean).join(" · ");
@@ -616,7 +619,7 @@ function collRender(){
     return li};
   for(const g of shown){
     const exps=(expsByBase[g.name]||[]).filter(e=>list.includes(e)||!$("collMinP").value&&!$("collMaxP").value&&!$("collTime").value&&!$("collSearch").value&&!$("collWant").checked);
-    const li=row(g,g.type==="expansion"?"expansion":"");
+    const li=row(g,orphans.includes(g)?"expansion":"");
     if(exps.length){li.classList.add("hasExp");
       const t=document.createElement("span");t.className="expToggle";
       t.textContent=(collOpen.has(g.name)?"▾ ":"▸ ")+exps.length+" expansion"+(exps.length>1?"s":"");
@@ -658,7 +661,18 @@ function conditionRender(){const box=$("tagCondition");box.innerHTML="";
     b.onclick=()=>{collCondition()[tagGame.name]===c?delete collCondition()[tagGame.name]:collCondition()[tagGame.name]=c;
       store();conditionRender();collRender()};
     box.appendChild(b)}}
-function openTagEditor(g){tagGame=g;$("tagTitle").textContent=g.name;$("tagComment").value=collComments()[g.name]||"";$("tagPane").hidden=false;tagRender();conditionRender()}
+function openTagEditor(g){tagGame=g;$("tagTitle").textContent=g.name;$("tagComment").value=collComments()[g.name]||"";$("tagPane").hidden=false;tagRender();conditionRender();baseRender()}
+function baseRender(){const sel=$("tagBase");sel.innerHTML="";
+  const ov=(data.collExpOverride||{})[tagGame.name];
+  const auto=tagGame.type==="expansion";
+  const mk=(v,t)=>{const o=document.createElement("option");o.value=v;o.textContent=t;sel.appendChild(o)};
+  mk("__auto","Auto"+(auto?" (expansion)":" (standalone)"));mk("","Not an expansion");
+  coll().filter(g=>g.type!=="expansion"&&g.name!==tagGame.name).sort((a,b)=>a.name.localeCompare(b.name))
+    .forEach(g=>mk(g.name,g.name));
+  sel.value=ov===undefined?"__auto":ov;
+  sel.onchange=()=>{data.collExpOverride??(data.collExpOverride={});
+    sel.value==="__auto"?delete data.collExpOverride[tagGame.name]:data.collExpOverride[tagGame.name]=sel.value;
+    store();collRender()}}
 function tagRender(){const box=$("tagChoices");box.innerHTML="";
   const mine=collTags()[tagGame.name]||[];
   const all=[...new Set([...PRESET_TAGS,...mine])];
