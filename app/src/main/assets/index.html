@@ -89,7 +89,7 @@ li{gap:.15rem}li b{min-width:1.6rem}li>button{min-width:1.7rem;padding:0}
 </style></head><body><main>
 <div id="tools"><button id="save">Save</button> <button id="rankAll" class="go">Rank</button> <button id="clear">Clear All</button> <button id="moreBtn" aria-haspopup="true" aria-expanded="false">More ▾</button>
 <div id="moreMenu" hidden><button id="copy">Copy Ranking</button><button id="export" hidden>Share</button><button id="import">Import</button><button id="bgstats">Import BGStats</button><button id="bounds">Set tier sizes…</button><button id="retier">Re-tier list</button><button id="delTop">Delete List</button></div>
-<input type="file" id="bgfile" accept=".json,.bgsplay,.csv,.txt,application/json,text/csv" hidden><input type="file" id="file" accept=".txt" hidden></div>
+<input type="file" id="bgfile" accept="*/*" hidden><input type="file" id="file" accept=".txt" hidden></div>
 <header><button id="menu" aria-label="Show my lists">☰</button><input id="title" aria-label="List name (tap to rename)" maxlength="60"></header>
 <nav id="drawer"><button id="tabFavs">♥ Favorites</button><button id="tabColl">📚 Collection</button><button id="new" class="go">New list</button><div id="lists"></div><button id="del">Delete this list</button></nav>
 <p id="tierSummary" hidden></p><form id="add"><textarea id="name" rows="1" placeholder="Item Name" aria-label="Item names, separated by commas or one per line"></textarea><button class="go" id="addBtn" aria-label="Add item">+</button></form>
@@ -109,7 +109,7 @@ li{gap:.15rem}li b{min-width:1.6rem}li>button{min-width:1.7rem;padding:0}
 <label><input type="checkbox" id="collWant"> Want to play only</label>
 </div>
 <p><button id="collImport" class="go">Import BGG collection CSV</button> <button id="collShare">Share filtered list</button></p>
-<input type="file" id="collFile" accept=".csv,text/csv" hidden>
+<input type="file" id="collFile" accept="*/*" hidden>
 <ul id="collList"></ul></div></section>
 <section id="favPane" hidden><div><button id="back">← Back</button><h2>Favorites</h2><button id="rank" class="go">Rank favorites</button><ul id="favs"></ul></div></section>
 
