@@ -78,7 +78,7 @@ li{gap:.15rem}li b{min-width:1.6rem}li>button{min-width:1.7rem;padding:0}
 .tierBadge{display:inline-block;margin-left:.4rem;padding:0 .5rem;border-radius:1rem;font-size:.72rem;font-weight:800;vertical-align:middle;cursor:pointer;border:0}
 .tb0{background:#f2b42c;color:#1c2340}.tb1{background:#2e9e5b;color:#fff}.tb2{background:#8a90a8;color:#fff}.tb3{background:#3a3f55;color:#fff}
 #tierSummary{color:var(--mute);font-size:.85rem;margin:.25rem 0 .75rem}
-#collPane{position:fixed;inset:0;background:var(--bg,#fff);overflow:auto;z-index:5;padding:1rem}
+#collPane{position:fixed;inset:0;background:var(--bg,#fff);overflow:auto;z-index:4;padding:1rem}
 #collPane>div{max-width:44rem;margin:auto}
 .collFilters{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.75rem 0}
 .collFilters select,.collFilters input{padding:.45rem;border-radius:.5rem}
@@ -108,6 +108,11 @@ li{gap:.15rem}li b{min-width:1.6rem}li>button{min-width:1.7rem;padding:0}
 #collList li.expansion{border-left:6px solid #8a50b2;margin-left:1.25rem}
 #collList li.hasExp{cursor:pointer}
 
+.tagChip{display:inline-block;background:#e8ecf7;color:#3346c9;border-radius:1rem;padding:.1rem .55rem;font-size:.72rem;font-weight:700;margin:.3rem .3rem 0 0}
+#tagPane{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9;display:flex;align-items:center;justify-content:center}
+#tagPane>div{background:var(--card);border-radius:14px;padding:1.25rem;max-width:24rem;width:calc(100% - 2rem)}
+#tagPane .tagChip{cursor:pointer;font-size:.85rem;padding:.3rem .7rem}
+#tagPane .tagChip.on{background:#3346c9;color:#fff}
 </style></head><body><main>
 <div id="tools"><button id="save">Save</button> <button id="rankAll" class="go">Rank</button> <button id="clear">Clear All</button> <button id="moreBtn" aria-haspopup="true" aria-expanded="false">More ▾</button>
 <div id="moreMenu" hidden><button id="copy">Copy Ranking</button><button id="export" hidden>Share</button><button id="import">Import</button><button id="bgstats">Import BGStats</button><button id="bounds">Set tier sizes…</button><button id="retier">Re-tier list</button><button id="delTop">Delete List</button></div>
@@ -122,7 +127,7 @@ li{gap:.15rem}li b{min-width:1.6rem}li>button{min-width:1.7rem;padding:0}
 
 </main>
 <section id="collPane" hidden><div>
-<header style="display:flex;align-items:center;gap:.5rem"><h2 style="margin:.25rem 0;flex:1">My Collection</h2>
+<header style="display:flex;align-items:center;gap:.5rem"><button id="collMenu" aria-label="Show my lists">☰</button><h2 style="margin:.25rem 0;flex:1">My Collection</h2>
 <button id="collRankings">Rankings</button><button id="collMoreBtn" aria-haspopup="true" aria-expanded="false">More ▾</button></header>
 <div id="collMore" hidden style="display:grid;gap:.4rem;margin:.5rem 0">
 <button id="collImport" class="go">Import BGG collection CSV</button>
@@ -174,6 +179,11 @@ li{gap:.15rem}li b{min-width:1.6rem}li>button{min-width:1.7rem;padding:0}
 </div></section>
 <div id="shareAsk" hidden><div role="alertdialog" aria-label="Share ranking"><p>Share which list?</p><button id="shareTop">Top 10</button> <button id="shareFull" class="go">Full list</button> <button id="shareNumBtn">Specific number…</button> <button id="shareCancel">Cancel</button>
 <p id="shareNumWrap" hidden>Top <input id="shareNum" type="number" min="1" value="25" style="width:5rem"> <button id="shareNumGo" class="go">Share</button></p></div></div>
+<div id="tagPane" hidden><div><h3 id="tagTitle" style="margin-top:0"></h3>
+<p class="collMeta">Tap tags to add/remove. Your tags are kept when you re-import the CSV.</p>
+<div id="tagChoices"></div>
+<p><input id="tagCustom" placeholder="Custom tag…" maxlength="24"> <button id="tagAdd" class="go">Add</button></p>
+<p><button id="tagDone" class="go">Done</button></p></div></div>
 <div id="ask" hidden><div role="alertdialog" aria-labelledby="askText"><p id="askText"></p><button id="no">Cancel</button> <button id="yes" class="go">Yes, do it</button></div></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -594,7 +604,14 @@ function collRender(){
   const row=(g,cls)=>{const li=document.createElement("li");if(cls)li.className=cls;
     const hue=[...g.name].reduce((a,c)=>a+c.charCodeAt(0),0)%360;
     li.innerHTML='<div class="boxArt" style="background:linear-gradient(135deg,hsl('+hue+',55%,42%),hsl('+((hue+40)%360)+',60%,30%))">'+g.name.split(/:| – | - /)[0].replace(/\s*\(.*\)\s*/g,"").trim()+'</div><strong></strong>'+(g.copies>1?'<span class="copiesTag">×'+g.copies+' copies</span>':"")+(g.wantToPlay?'<span class="wantTag">want to play</span>':"")+'<div class="collMeta"></div>';
-    li.querySelector("strong").textContent=g.name;li.querySelector(".collMeta").textContent=meta(g);return li};
+    li.querySelector("strong").textContent=g.name;li.querySelector(".collMeta").textContent=meta(g);
+    const tags=tagsFor(g).filter(t=>t!=="Want to Play");
+    if(tags.length){const d=document.createElement("div");
+      d.innerHTML=tags.map(t=>'<span class="tagChip"></span>').join("");
+      [...d.children].forEach((c,i)=>c.textContent=tags[i]);li.appendChild(d)}
+    li.title="Tap to edit tags";
+    li.addEventListener("click",e=>{if(!e.target.closest(".expToggle"))openTagEditor(g)});
+    return li};
   for(const g of shown){
     const exps=(expsByBase[g.name]||[]).filter(e=>list.includes(e)||!$("collPlayers").value&&!$("collTime").value&&!$("collSearch").value&&!$("collWant").checked);
     const li=row(g,g.type==="expansion"?"expansion":"");
@@ -623,6 +640,28 @@ $("collFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;
 $("collShare").onclick=async()=>{const list=collFiltered();if(!list.length)return;
   const text="My board game collection ("+list.length+"):\n"+list.map(g=>g.name).join("\n");
   try{await navigator.share({text})}catch(e){try{await navigator.clipboard.writeText(text);say("Copied to clipboard.")}catch(_){}}};
+
+// ---- Collection tags (kept separate from CSV data so re-imports preserve them) ----
+const PRESET_TAGS=["Want to Play","For Sale","Want to Own","Favorite","Sell at Convention","Loaned Out","Unplayed"];
+const collTags=()=>data.collTags??(data.collTags={});
+const tagsFor=g=>{const t=[...(collTags()[g.name]||[])];
+  if(g.wantToPlay&&!t.includes("Want to Play"))t.unshift("Want to Play");return t};
+let tagGame=null;
+function openTagEditor(g){tagGame=g;$("tagTitle").textContent=g.name;$("tagPane").hidden=false;tagRender()}
+function tagRender(){const box=$("tagChoices");box.innerHTML="";
+  const mine=collTags()[tagGame.name]||[];
+  const all=[...new Set([...PRESET_TAGS,...mine])];
+  for(const t of all){const b=document.createElement("button");b.className="tagChip"+(tagsFor(tagGame).includes(t)?" on":"");
+    b.textContent=t;b.onclick=()=>{let arr=collTags()[tagGame.name]||(collTags()[tagGame.name]=[]);
+      if(t==="Want to Play"&&tagGame.wantToPlay&&!arr.includes(t)){tagGame.wantToPlay=false}
+      arr.includes(t)?arr.splice(arr.indexOf(t),1):arr.push(t);
+      store();tagRender();collRender()};
+    box.appendChild(b)}}
+$("tagAdd").onclick=()=>{const v=$("tagCustom").value.trim();if(!v||!tagGame)return;
+  const arr=collTags()[tagGame.name]||(collTags()[tagGame.name]=[]);
+  if(!arr.includes(v))arr.push(v);$("tagCustom").value="";store();tagRender();collRender()};
+$("tagDone").onclick=()=>{$("tagPane").hidden=true};
+$("collMenu").onclick=()=>{openMenu(true)};
 // Collection is the home screen now
 if(coll().length){$("collPane").hidden=false;collRender()}
 </script></body></html>
