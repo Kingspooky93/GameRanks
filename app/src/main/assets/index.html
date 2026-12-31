@@ -548,7 +548,7 @@ function collFiltered(){
 function collBaseFor(g,bases){
   const prefix=g.name.split(/:| – | - /)[0].trim().toLowerCase();
   return bases.find(b=>{const bn=b.name.toLowerCase();
-    return bn===prefix||bn.startsWith(prefix+" (")||prefix.startsWith(bn)});
+    return bn===prefix||bn.startsWith(prefix+" (")||bn.startsWith(prefix+":")||prefix.startsWith(bn)});
 }
 let collOpen=new Set();
 function collRender(){
