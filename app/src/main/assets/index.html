@@ -78,12 +78,20 @@ li{gap:.15rem}li b{min-width:1.6rem}li>button{min-width:1.7rem;padding:0}
 .tierBadge{display:inline-block;margin-left:.4rem;padding:0 .5rem;border-radius:1rem;font-size:.72rem;font-weight:800;vertical-align:middle;cursor:pointer;border:0}
 .tb0{background:#f2b42c;color:#1c2340}.tb1{background:#2e9e5b;color:#fff}.tb2{background:#8a90a8;color:#fff}.tb3{background:#3a3f55;color:#fff}
 #tierSummary{color:var(--mute);font-size:.85rem;margin:.25rem 0 .75rem}
+#collPane{position:fixed;inset:0;background:var(--bg,#fff);overflow:auto;z-index:5;padding:1rem}
+#collPane>div{max-width:44rem;margin:auto}
+.collFilters{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.75rem 0}
+.collFilters select,.collFilters input{padding:.45rem;border-radius:.5rem}
+#collList{list-style:none;padding:0}
+#collList li{padding:.55rem .25rem;border-bottom:1px solid rgba(128,128,128,.25)}
+.collMeta{color:var(--mute);font-size:.85rem}
+.wantTag{background:#2e9e5b;color:#fff;border-radius:1rem;padding:0 .5rem;font-size:.72rem;font-weight:800;margin-left:.4rem}
 </style></head><body><main>
 <div id="tools"><button id="save">Save</button> <button id="rankAll" class="go">Rank</button> <button id="clear">Clear All</button> <button id="moreBtn" aria-haspopup="true" aria-expanded="false">More ▾</button>
 <div id="moreMenu" hidden><button id="copy">Copy Ranking</button><button id="export" hidden>Share</button><button id="import">Import</button><button id="bgstats">Import BGStats</button><button id="bounds">Set tier sizes…</button><button id="retier">Re-tier list</button><button id="delTop">Delete List</button></div>
 <input type="file" id="bgfile" accept=".json,.bgsplay,.csv,.txt,application/json,text/csv" hidden><input type="file" id="file" accept=".txt" hidden></div>
 <header><button id="menu" aria-label="Show my lists">☰</button><input id="title" aria-label="List name (tap to rename)" maxlength="60"></header>
-<nav id="drawer"><button id="tabFavs">♥ Favorites</button><button id="new" class="go">New list</button><div id="lists"></div><button id="del">Delete this list</button></nav>
+<nav id="drawer"><button id="tabFavs">♥ Favorites</button><button id="tabColl">📚 Collection</button><button id="new" class="go">New list</button><div id="lists"></div><button id="del">Delete this list</button></nav>
 <p id="tierSummary" hidden></p><form id="add"><textarea id="name" rows="1" placeholder="Item Name" aria-label="Item names, separated by commas or one per line"></textarea><button class="go" id="addBtn" aria-label="Add item">+</button></form>
 <label style="display:flex;gap:.5rem;align-items:center;margin-top:.5rem"><input type="checkbox" id="isNew">New to me?</label>
 <section id="duel" hidden><strong>Which did you like more?</strong><div><button id="a" class="go"></button><button id="b" class="go"></button></div><button id="bottom">Add the rest at the bottom</button> <button id="duelUndo">Undo</button> <button id="cancel">Stop adding</button></section>
@@ -91,6 +99,18 @@ li{gap:.15rem}li b{min-width:1.6rem}li>button{min-width:1.7rem;padding:0}
 <p id="status" role="status">Loading your list…</p>
 
 </main>
+<section id="collPane" hidden><div><button id="collBack">← Back</button><h2>My Collection</h2>
+<p id="collInfo" class="collMeta"></p>
+<div class="collFilters">
+<label>Players <select id="collPlayers"><option value="">Any</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
+<label>Max time <select id="collTime"><option value="">Any</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">1 hour</option><option value="90">90 min</option><option value="120">2 hours</option><option value="180">3 hours</option></select></label>
+<label>Sort <select id="collSort"><option value="name">Name</option><option value="time">Shortest first</option><option value="weight">Lightest first</option><option value="rating">BGG rating</option><option value="plays">Most played</option></select></label>
+<input id="collSearch" type="search" placeholder="Search…" aria-label="Search collection">
+<label><input type="checkbox" id="collWant"> Want to play only</label>
+</div>
+<p><button id="collImport" class="go">Import BGG collection CSV</button> <button id="collShare">Share filtered list</button></p>
+<input type="file" id="collFile" accept=".csv,text/csv" hidden>
+<ul id="collList"></ul></div></section>
 <section id="favPane" hidden><div><button id="back">← Back</button><h2>Favorites</h2><button id="rank" class="go">Rank favorites</button><ul id="favs"></ul></div></section>
 
 <section id="importPane" hidden><div><button id="impBack">← Back</button><h2>Import games</h2>
@@ -494,4 +514,54 @@ if(!data){
   data={lists,current:lists[0].id};
 }
 say("");render();
+
+// ---- Collection ----
+const coll=()=>data.collection??[];
+function parseBGGCollection(text){
+  const rows=text.split(/\r?\n/).filter(x=>x.trim());if(rows.length<2)return[];
+  const split=r=>{const out=[];let cur="",q=false;for(let i=0;i<r.length;i++){const c=r[i];
+    if(q){if(c=='"'){if(r[i+1]=='"'){cur+='"';i++}else q=false}else cur+=c}
+    else if(c=='"')q=true;else if(c==","){out.push(cur);cur=""}else cur+=c}out.push(cur);return out.map(x=>x.trim())};
+  const head=split(rows[0]).map(h=>h.toLowerCase());
+  const idx=n=>head.indexOf(n);const num=(c,n)=>{const v=parseFloat(c[idx(n)]);return isNaN(v)?0:v};
+  const out=[];
+  for(const r of rows.slice(1)){const c=split(r);const name=c[idx("objectname")];if(!name)continue;
+    out.push({name,id:c[idx("objectid")]||"",minP:num(c,"minplayers"),maxP:num(c,"maxplayers"),
+      time:num(c,"playingtime")||num(c,"maxplaytime"),minTime:num(c,"minplaytime"),
+      weight:num(c,"avgweight"),rating:num(c,"average"),plays:num(c,"numplays"),
+      year:num(c,"yearpublished"),wantToPlay:c[idx("wanttoplay")]=="1",
+      wishlist:c[idx("wishlist")]=="1",own:c[idx("own")]=="1"});}
+  return out;
+}
+function collFiltered(){
+  const p=+$("collPlayers").value,t=+$("collTime").value,q=$("collSearch").value.toLowerCase(),want=$("collWant").checked;
+  let list=coll().filter(g=>(!p||(g.minP<=p&&p<=g.maxP))&&(!t||(g.time&&g.time<=t))&&(!q||g.name.toLowerCase().includes(q))&&(!want||g.wantToPlay));
+  const sort=$("collSort").value;
+  list.sort((a,b)=>sort=="time"?(a.time||9999)-(b.time||9999):sort=="weight"?(a.weight||9)-(b.weight||9):
+    sort=="rating"?b.rating-a.rating:sort=="plays"?b.plays-a.plays:a.name.localeCompare(b.name));
+  return list;
+}
+function collRender(){
+  const list=collFiltered(),ul=$("collList");ul.innerHTML="";
+  $("collInfo").textContent=coll().length?list.length+" of "+coll().length+" games":"No collection yet — import your BGG collection CSV to get started.";
+  for(const g of list){const li=document.createElement("li");
+    const players=g.minP?(g.minP==g.maxP?g.minP:g.minP+"–"+g.maxP)+" players":"";
+    const time=g.time?(g.minTime&&g.minTime!=g.time?g.minTime+"–"+g.time:g.time)+" min":"";
+    const meta=[players,time,g.weight?"weight "+g.weight.toFixed(1):"",g.rating?"★ "+g.rating.toFixed(1):"",g.plays?g.plays+" plays":""].filter(Boolean).join(" · ");
+    li.innerHTML="<strong></strong>"+(g.wantToPlay?'<span class="wantTag">want to play</span>':"")+'<div class="collMeta"></div>';
+    li.querySelector("strong").textContent=g.name;li.querySelector(".collMeta").textContent=meta;
+    ul.appendChild(li);}
+}
+$("tabColl").onclick=()=>{openMenu(false);$("collPane").hidden=false;collRender()};
+$("collBack").onclick=()=>{$("collPane").hidden=true};
+["collPlayers","collTime","collSort","collWant"].forEach(id=>$(id).onchange=collRender);
+$("collSearch").oninput=collRender;
+$("collImport").onclick=()=>$("collFile").click();
+$("collFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  const games=parseBGGCollection(await f.text());
+  if(!games.length){say("Couldn’t read that CSV — is it a BGG collection export?");return}
+  data.collection=games;store();collRender();say("Imported "+games.length+" games.");e.target.value=""};
+$("collShare").onclick=async()=>{const list=collFiltered();if(!list.length)return;
+  const text="My board game collection ("+list.length+"):\n"+list.map(g=>g.name).join("\n");
+  try{await navigator.share({text})}catch(e){try{await navigator.clipboard.writeText(text);say("Copied to clipboard.")}catch(_){}}};
 </script></body></html>
