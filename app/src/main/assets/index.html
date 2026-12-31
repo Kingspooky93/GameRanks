@@ -82,11 +82,19 @@ li{gap:.15rem}li b{min-width:1.6rem}li>button{min-width:1.7rem;padding:0}
 #collPane>div{max-width:44rem;margin:auto}
 .collFilters{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.75rem 0}
 .collFilters select,.collFilters input{padding:.45rem;border-radius:.5rem}
-#collList{list-style:none;padding:0}
+#collList{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.75rem}
+#collList li{background:var(--card);border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.18);overflow:hidden;padding:0 0 .6rem;margin:0}
+.boxArt{height:74px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:2rem;font-weight:800;text-shadow:0 1px 3px rgba(0,0,0,.4)}
+#collList li strong{display:block;padding:.5rem .6rem 0;line-height:1.25}
+#collList .collMeta{padding:.15rem .6rem 0}
+#collList li.expansion{border-left:6px solid #8a50b2;margin-left:0}
+#collList .wantTag{top:.4rem;right:.4rem}
+#collList .copiesTag{margin:.3rem .6rem 0}
+#collList .expToggle{margin:.45rem .6rem 0}
 #collList li{padding:.55rem .25rem;border-bottom:1px solid rgba(128,128,128,.25)}
 .collMeta{color:var(--mute);font-size:.85rem}
 .wantTag{background:#2e9e5b;color:#fff;border-radius:1rem;padding:.1rem .55rem;font-size:.72rem;font-weight:800;margin-left:.4rem;white-space:nowrap;display:inline-block}
-#collList li{display:block;position:relative;padding-right:7.5rem}
+#collList li{display:block;position:relative}
 #collList .wantTag{position:absolute;top:.55rem;right:.25rem;margin:0}
 .copiesTag{background:#3346c9;color:#fff;border-radius:1rem;padding:.1rem .55rem;font-size:.72rem;font-weight:800;margin-left:.4rem;white-space:nowrap;display:inline-block}
 .expToggle{display:inline-block;margin-top:.3rem;padding:.15rem .6rem;border:1px solid #8a50b2;color:#8a50b2;border-radius:1rem;font-size:.8rem;font-weight:700}
@@ -106,16 +114,23 @@ li{gap:.15rem}li b{min-width:1.6rem}li>button{min-width:1.7rem;padding:0}
 <p id="status" role="status">Loading your list…</p>
 
 </main>
-<section id="collPane" hidden><div><button id="collBack">← Back</button><h2>My Collection</h2>
+<section id="collPane" hidden><div>
+<header style="display:flex;align-items:center;gap:.5rem"><h2 style="margin:.25rem 0;flex:1">My Collection</h2>
+<button id="collRankings">Rankings</button><button id="collMoreBtn" aria-haspopup="true" aria-expanded="false">More ▾</button></header>
+<div id="collMore" hidden style="display:grid;gap:.4rem;margin:.5rem 0">
+<button id="collImport" class="go">Import BGG collection CSV</button>
+<button id="collShare">Share filtered list</button>
+<button id="collFavs">♥ Favorites</button>
+</div>
 <p id="collInfo" class="collMeta"></p>
+<details id="collFilterBox"><summary style="cursor:pointer;font-weight:700;padding:.4rem 0">Filter &amp; sort</summary>
 <div class="collFilters">
 <label>Players <select id="collPlayers"><option value="">Any</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
 <label>Max time <select id="collTime"><option value="">Any</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">1 hour</option><option value="90">90 min</option><option value="120">2 hours</option><option value="180">3 hours</option></select></label>
 <label>Sort <select id="collSort"><option value="name">Name</option><option value="time">Shortest first</option></select></label>
 <input id="collSearch" type="search" placeholder="Search…" aria-label="Search collection">
 <label><input type="checkbox" id="collWant"> Want to play only</label>
-</div>
-<p><button id="collImport" class="go">Import BGG collection CSV</button> <button id="collShare">Share filtered list</button></p>
+</div></details>
 <input type="file" id="collFile" accept="*/*" hidden>
 <ul id="collList"></ul></div></section>
 <section id="favPane" hidden><div><button id="back">← Back</button><h2>Favorites</h2><button id="rank" class="go">Rank favorites</button><ul id="favs"></ul></div></section>
@@ -569,7 +584,8 @@ function collRender(){
   const meta=g=>[g.minP?(g.minP==g.maxP?g.minP:g.minP+"–"+g.maxP)+" players":"",
     g.time?(g.minTime&&g.minTime!=g.time?g.minTime+"–"+g.time:g.time)+" min":""].filter(Boolean).join(" · ");
   const row=(g,cls)=>{const li=document.createElement("li");if(cls)li.className=cls;
-    li.innerHTML="<strong></strong>"+(g.copies>1?'<span class="copiesTag">×'+g.copies+' copies</span>':"")+(g.wantToPlay?'<span class="wantTag">want to play</span>':"")+'<div class="collMeta"></div>';
+    const hue=[...g.name].reduce((a,c)=>a+c.charCodeAt(0),0)%360;
+    li.innerHTML='<div class="boxArt" style="background:linear-gradient(135deg,hsl('+hue+',55%,42%),hsl('+((hue+40)%360)+',60%,30%))">'+g.name.replace(/[^A-Za-z0-9]/g,"").slice(0,2).toUpperCase()+'</div><strong></strong>"+(g.copies>1?'<span class="copiesTag">×'+g.copies+' copies</span>':"")+(g.wantToPlay?'<span class="wantTag">want to play</span>':"")+'<div class="collMeta"></div>';
     li.querySelector("strong").textContent=g.name;li.querySelector(".collMeta").textContent=meta(g);return li};
   for(const g of shown){
     const exps=(expsByBase[g.name]||[]).filter(e=>list.includes(e)||!$("collPlayers").value&&!$("collTime").value&&!$("collSearch").value&&!$("collWant").checked);
@@ -584,7 +600,9 @@ function collRender(){
   }
 }
 $("tabColl").onclick=()=>{openMenu(false);$("collPane").hidden=false;collRender()};
-$("collBack").onclick=()=>{$("collPane").hidden=true};
+$("collRankings").onclick=()=>{$("collPane").hidden=true};
+$("collFavs").onclick=()=>{$("collPane").hidden=true;$("tabFavs").click()};
+$("collMoreBtn").onclick=()=>{const m=$("collMore");m.hidden=!m.hidden;$("collMoreBtn").setAttribute("aria-expanded",!m.hidden)};
 ["collPlayers","collTime","collSort","collWant"].forEach(id=>$(id).onchange=collRender);
 $("collSearch").oninput=collRender;
 $("collImport").onclick=()=>$("collFile").click();
@@ -595,4 +613,6 @@ $("collFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;
 $("collShare").onclick=async()=>{const list=collFiltered();if(!list.length)return;
   const text="My board game collection ("+list.length+"):\n"+list.map(g=>g.name).join("\n");
   try{await navigator.share({text})}catch(e){try{await navigator.clipboard.writeText(text);say("Copied to clipboard.")}catch(_){}}};
+// Collection is the home screen now
+if(coll().length){$("collPane").hidden=false;collRender()}
 </script></body></html>
