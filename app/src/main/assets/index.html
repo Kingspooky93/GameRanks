@@ -652,7 +652,8 @@ $("collFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;
   if(!games.length){say("Couldn’t read that CSV — is it a BGG collection export?");return}
   data.collection=games;store();collRender();say("Imported "+games.length+" games.");e.target.value=""};
 $("collShare").onclick=async()=>{const list=collFiltered();if(!list.length)return;
-  const text="My board game collection ("+list.length+"):\n"+list.map(g=>g.name).join("\n");
+  const text="My board game collection ("+list.length+"):\n"+list.map(g=>{const c=(data.collCondition||{})[g.name],m=(data.collComments||{})[g.name];
+    return g.name+(c?"\n   Condition: "+c:"")+(m?"\n   "+m.replace(/\s*\n\s*/g," "):"")}).join("\n");
   try{await navigator.share({text})}catch(e){try{await navigator.clipboard.writeText(text);say("Copied to clipboard.")}catch(_){}}};
 
 // ---- Collection tags (kept separate from CSV data so re-imports preserve them) ----
