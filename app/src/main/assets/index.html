@@ -252,7 +252,7 @@ $("bottom").onclick=()=>{const l=[...games(),duel.name,...queue];duel=null;queue
 $("a").onclick=()=>{duel.hi=duel.mid;duel.losses=0;step()};
 $("b").onclick=()=>{duel.lo=duel.mid+1;if(++duel.losses>=5)duel.lo=duel.hi;step()};
 $("cancel").onclick=()=>{duel=null;render()};
-const text=(limit)=>cur().name+(limit?" — Top "+limit:"")+"\n"+games().slice(0,limit||undefined).map((g,i)=>(i+1)+". "+g+(fresh()[g]?"\n   New to me":"")+(notes()[g]?"\n   Comment: "+notes()[g].replace(/\s*\n\s*/g," "):"")).join("\n");
+const text=(limit)=>cur().name+(limit?" — Top "+limit:"")+"\n"+games().slice(0,limit||undefined).map((g,i)=>(i+1)+". "+g+(notes()[g]?"\n   Comment: "+notes()[g].replace(/\s*\n\s*/g," "):"")).join("\n");
 $("menu").onclick=()=>{scrollTo(0,0);openMenu(!$("drawer").classList.contains("open"))};
 document.addEventListener("click",e=>{if(e.target.isConnected&&!e.target.closest("#drawer,#menu,#ask,#collMenu"))openMenu(false)});
 $("new").onclick=()=>add(make("List "+(data.lists.length+1)));
