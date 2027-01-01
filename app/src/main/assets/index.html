@@ -144,6 +144,7 @@ li{gap:.15rem}li b{min-width:1.6rem}li>button{min-width:1.7rem;padding:0}
 <label>Max time <select id="collTime"><option value="">Any</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">1 hour</option><option value="90">90 min</option><option value="120">2 hours</option><option value="180">3 hours</option></select></label>
 <label>Sort <select id="collSort"><option value="name">Name</option><option value="time">Shortest first</option></select></label>
 <input id="collSearch" type="search" placeholder="Search…" aria-label="Search collection">
+<label>Tag <select id="collTag"><option value="">All tags</option></select></label>
 <label><input type="checkbox" id="collWant"> Want to play only</label>
 <label>View <select id="collView"><option value="list">List</option><option value="cards">Cards</option></select></label>
 </div></details>
@@ -580,8 +581,8 @@ function parseBGGCollection(text){
   return Object.values(merged);
 }
 function collFiltered(){
-  const pMin=+$("collMinP").value,pMax=+$("collMaxP").value,t=+$("collTime").value,q=$("collSearch").value.toLowerCase(),want=$("collWant").checked;
-  let list=coll().filter(g=>((!pMin||g.maxP>=pMin)&&(!pMax||g.minP<=pMax))&&(!t||(g.time&&g.time<=t))&&(!q||g.name.toLowerCase().includes(q))&&(!want||tagsFor(g).includes("Want to Play")));
+  const pMin=+$("collMinP").value,pMax=+$("collMaxP").value,t=+$("collTime").value,q=$("collSearch").value.toLowerCase(),want=$("collWant").checked,tag=$("collTag").value;
+  let list=coll().filter(g=>((!pMin||g.maxP>=pMin)&&(!pMax||g.minP<=pMax))&&(!t||(g.time&&g.time<=t))&&(!q||g.name.toLowerCase().includes(q))&&(!want||tagsFor(g).includes("Want to Play"))&&(!tag||tagsFor(g).includes(tag)));
   const sort=$("collSort").value;
   list.sort((a,b)=>sort=="time"?(a.time||9999)-(b.time||9999):sort=="weight"?(a.weight||9)-(b.weight||9):
     sort=="rating"?b.rating-a.rating:sort=="plays"?b.plays-a.plays:a.name.localeCompare(b.name));
@@ -597,6 +598,11 @@ function collBaseFor(g,bases){
 }
 let collOpen=new Set();
 function collRender(){
+  const sel=$("collTag"),cur=sel.value;
+  const allTags=[...new Set([...PRESET_TAGS,...Object.values(data.collTags||{}).flat()])];
+  sel.innerHTML='<option value="">All tags</option>'+allTags.map(t=>'<option></option>').join("");
+  [...sel.options].slice(1).forEach((o,i)=>{o.value=allTags[i];o.textContent=allTags[i]+" ("+coll().filter(g=>tagsFor(g).includes(allTags[i])).length+")"});
+  sel.value=allTags.includes(cur)?cur:"";
   const list=collFiltered(),ul=$("collList");ul.innerHTML="";ul.className=data.collView==="cards"?"cards":"";
   const bases=coll().filter(g=>g.type!=="expansion");
   const expsByBase={};const orphans=[];
@@ -621,7 +627,7 @@ function collRender(){
     li.addEventListener("click",e=>{if(!e.target.closest(".expToggle"))openTagEditor(g)});
     return li};
   for(const g of shown){
-    const exps=(expsByBase[g.name]||[]).filter(e=>list.includes(e)||!$("collMinP").value&&!$("collMaxP").value&&!$("collTime").value&&!$("collSearch").value&&!$("collWant").checked);
+    const exps=(expsByBase[g.name]||[]).filter(e=>list.includes(e)||!$("collMinP").value&&!$("collMaxP").value&&!$("collTime").value&&!$("collSearch").value&&!$("collWant").checked&&!$("collTag").value);
     const li=row(g,orphans.includes(g)?"expansion":"");
     if(exps.length){li.classList.add("hasExp");
       const t=document.createElement("span");t.className="expToggle";
@@ -636,7 +642,7 @@ $("tabColl").onclick=()=>{openMenu(false);$("collPane").hidden=false;collRender(
 $("collRankings").onclick=()=>{$("collPane").hidden=true};
 $("collFavs").onclick=()=>{$("collPane").hidden=true;$("tabFavs").click()};
 $("collMoreBtn").onclick=()=>{const m=$("collMore");m.hidden=!m.hidden;$("collMoreBtn").setAttribute("aria-expanded",!m.hidden)};
-["collMinP","collMaxP","collTime","collSort","collWant"].forEach(id=>$(id).onchange=collRender);
+["collMinP","collMaxP","collTime","collSort","collWant","collTag"].forEach(id=>$(id).onchange=collRender);
 $("collView").value=data.collView||"list";
 $("collView").onchange=()=>{data.collView=$("collView").value;store();collRender()};
 $("collSearch").oninput=collRender;
